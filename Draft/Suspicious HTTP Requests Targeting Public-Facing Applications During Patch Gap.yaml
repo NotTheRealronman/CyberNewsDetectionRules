@@ -1,0 +1,83 @@
+title: Suspicious HTTP Requests Targeting Public-Facing Applications During Patch Gap
+id: ""
+status: draft
+description: Detects potential exploitation attempts against internet-facing applications through suspicious HTTP request patterns commonly observed during N-day exploitation windows when patches are pending.
+references:
+  - https://thehackernews.com/2026/12/patches-take-weeks-heres-what-to-do.html
+  - https://hubs.li/Q04GBXyc0
+  - https://www.picussecurity.com/resource/author/mert-obek
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026/05/07
+logsource:
+  category: webserver
+  product: generic
+  service: http
+detection:
+  selection_uri:
+    cs-uri-stem|contains:
+      - '../'
+      - '..\\'
+      - '/etc/passwd'
+      - '/win.ini'
+      - 'WEB-INF'
+      - 'jndi:'
+      - '${jndi'
+      - 'cmd.exe'
+      - 'powershell'
+      - '/bin/sh'
+      - 'nc -e'
+      - 'wget '
+      - 'curl '
+      - 'base64_decode'
+      - 'php://input'
+      - 'union select'
+      - 'sleep('
+      - 'benchmark('
+  selection_query:
+    cs-uri-query|contains:
+      - '../'
+      - '..\\'
+      - 'jndi:'
+      - '${jndi'
+      - 'cmd.exe'
+      - 'powershell'
+      - '/bin/sh'
+      - 'nc -e'
+      - 'wget '
+      - 'curl '
+      - 'base64_decode'
+      - 'php://input'
+      - 'union select'
+      - 'sleep('
+      - 'benchmark('
+  selection_user_agent:
+    cs-user-agent|contains:
+      - 'sqlmap'
+      - 'nikto'
+      - 'nuclei'
+      - 'masscan'
+      - 'zgrab'
+  filter_known_scanners:
+    cs-user-agent|contains:
+      - 'Googlebot'
+      - 'bingbot'
+      - 'Slackbot'
+      - 'UptimeRobot'
+      - 'Pingdom'
+      - 'StatusCake'
+  condition: (selection_uri or selection_query or selection_user_agent) and not filter_known_scanners
+falsepositives:
+  - Authorized vulnerability scanning or web application testing by security teams
+  - Legitimate administrative tools or monitoring services using special characters in request parameters
+  - Benign application-specific requests containing encoded paths, SQL keywords, or shell-like strings
+level: medium
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059
+  - attack.command_and_control
+  - attack.t1105
+  - attack.exfiltration
+  - attack.t1041
