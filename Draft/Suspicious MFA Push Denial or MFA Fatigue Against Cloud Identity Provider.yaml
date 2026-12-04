@@ -1,0 +1,47 @@
+title: Suspicious MFA Push Denial or MFA Fatigue Against Cloud Identity Provider
+id:
+status: draft
+description: Detects failed or denied multi-factor authentication push events indicative of MFA fatigue, push bombing, or adversary-in-the-middle/social-engineering attempts to bypass MFA on cloud identity provider sign-in logs.
+references:
+  - https://thehackernews.com/2026/12/how-hackers-exploit-mfa-webinar-reveals.html
+  - https://thehacker.news/ai-driven-social-engineering
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+  - https://attack.mitre.org/techniques/T1621/
+author:
+date: 2026/05/07
+logsource:
+  category: authentication
+  product: azure
+  service: signinlogs
+detection:
+  selection_error:
+    properties.status.errorCode: '500121'
+  selection_reason:
+    properties.status.failureReason|contains:
+      - 'MFA denied'
+      - 'User declined'
+      - 'Authentication failed during strong authentication request'
+      - 'Strong Authentication is required'
+  selection_method:
+    properties.authenticationDetails.authenticationMethod|contains:
+      - 'Mobile app notification'
+      - 'Authenticator'
+      - 'Push'
+      - 'MFA'
+  condition: (selection_error and selection_method) or (selection_reason and selection_method)
+falsepositives:
+  - Legitimate user declining an MFA push notification by mistake
+  - Help desk or IT testing MFA enrollment, reset, or conditional access policies
+  - Users traveling or changing devices causing repeated MFA challenges
+  - Break-glass or service accounts incorrectly configured for MFA
+  - Exclude approved MFA testing windows and known administrative accounts; maintain allowlists for documented help desk MFA reset workflows.
+level: medium
+tags:
+  - attack.credential_access
+  - attack.initial_access
+  - attack.t1621
+  - attack.t1566
+  - attack.t1566.002
+  - attack.t1556.006
+  - attack.t1078
+  - attack.t1111
