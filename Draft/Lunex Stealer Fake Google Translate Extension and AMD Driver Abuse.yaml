@@ -1,0 +1,108 @@
+title: Lunex Stealer Fake Google Translate Extension and AMD Driver Abuse
+id: ''
+status: draft
+description: Detects Windows process activity consistent with Lunex Stealer using a fake Google Translate browser extension, abusing an AMD driver for defense evasion or privilege escalation, and accessing browser credential and session data.
+references:
+  - https://thehackernews.com/2026/12/lunex-stealer-targets-european.html
+  - https://thehackernews.com/2026/09/lunex-stealer-abuses-amd-driver-to.html
+  - https://www.threatdown.com/blog/lunex-stealer/
+author: ''
+date: '2026-12-01'
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_driver_name:
+    CommandLine|contains:
+      - 'AMDRyzenMasterDriver'
+      - 'amdryzenmasterdriver'
+      - 'atillk64'
+      - 'WinRing0'
+  selection_driver_service:
+    Image|endswith:
+      - '\sc.exe'
+      - '\net.exe'
+      - '\reg.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\rundll32.exe'
+    CommandLine|contains:
+      - 'sc create'
+      - 'sc start'
+      - 'binPath'
+      - 'New-Service'
+      - 'Start-Service'
+      - 'reg add'
+  selection_extension_install:
+    Image|endswith:
+      - '\chrome.exe'
+      - '\msedge.exe'
+      - '\brave.exe'
+    CommandLine|contains:
+      - '--load-extension'
+      - '--disable-extensions-except'
+      - 'Google Translate'
+      - 'chrome-extension://'
+  selection_persistence:
+    Image|endswith:
+      - '\reg.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains:
+      - 'CurrentVersion\Run'
+      - 'Google Translate'
+      - 'chrome-extension'
+  selection_stealer_access:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\rundll32.exe'
+      - '\reg.exe'
+    CommandLine|contains:
+      - 'Login Data'
+      - 'Web Data'
+      - 'Cookies'
+      - 'Local State'
+      - 'cookies.sqlite'
+      - 'wallet.dat'
+      - 'MetaMask'
+      - 'Exodus'
+      - 'Telegram'
+      - 'Discord'
+      - 'Lunex'
+      - 'stealer'
+      - 'Compress-Archive'
+      - 'Invoke-WebRequest'
+      - 'bitsadmin'
+      - 'curl'
+  filter_legit_amd:
+    Image|endswith:
+      - '\AMDRyzenMasterDriver.exe'
+      - '\AMDCleanupUtility.exe'
+      - '\amdinstaller.exe'
+    CommandLine|contains:
+      - 'AMDRyzenMasterDriver'
+  filter_chrome_dev:
+    CommandLine|contains:
+      - '--load-extension=C:\Users\'
+      - '--disable-extensions-except=C:\Users\'
+      - '--load-extension=%USERPROFILE%'
+  condition: (selection_driver_name and selection_driver_service and not filter_legit_amd) or (selection_extension_install and not filter_chrome_dev) or (selection_persistence and not filter_chrome_dev) or selection_stealer_access
+falsepositives:
+  - Legitimate AMD driver installation, update, or diagnostic activity.
+  - Authorized Chrome, Edge, or Brave extension development using --load-extension.
+  - Backup or IT administration scripts that access browser profiles or archive user data.
+  - Security tools that enumerate credential stores, browser cookies, or wallet files.
+level: high
+tags:
+  - attack.t1566
+  - attack.t1176
+  - attack.t1555
+  - attack.t1539
+  - attack.t1562.001
+  - attack.t1068
+  - attack.t1543.003
+  - attack.t1059.001
+  - attack.t1204.002
+  - attack.t1552
