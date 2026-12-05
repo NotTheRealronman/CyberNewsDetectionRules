@@ -1,0 +1,57 @@
+title: Potential Ransomware Recovery Inhibition and Defense Evasion via System Utilities
+id: ""
+status: draft
+description: Detects common pre-encryption ransomware behavior on Windows, including shadow copy deletion, backup catalog deletion, disabling recovery, and clearing event logs, which may be used against hospitals, schools, and critical infrastructure amid the UK ransomware payment ban.
+references:
+  - https://thehackernews.com/2026/12/uk-to-ban-hospitals-schools-and.html
+  - https://www.gov.uk/government/news/government-to-make-uk-hardest-place-in-the-world-to-conduct-ransomware-cyber-attacks-by-introducing-first-of-its-kind-ban
+  - https://questions-statements.parliament.uk/written-statements/detail/2026-12-03/HCWS533
+  - https://www.comparitech.com/news/ransomware-roundup-november-2026/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-12-04
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_vssadmin:
+    Image|endswith: '\vssadmin.exe'
+    CommandLine|contains|all:
+      - 'delete'
+      - 'shadows'
+  selection_wmic:
+    Image|endswith: '\wmic.exe'
+    CommandLine|contains|all:
+      - 'shadowcopy'
+      - 'delete'
+  selection_bcdedit_recovery:
+    Image|endswith: '\bcdedit.exe'
+    CommandLine|contains:
+      - 'recoveryenabled no'
+      - 'bootstatuspolicy ignoreallfailures'
+  selection_wbadmin:
+    Image|endswith: '\wbadmin.exe'
+    CommandLine|contains|all:
+      - 'delete'
+      - 'catalog'
+      - 'quiet'
+  selection_wevtutil:
+    Image|endswith: '\wevtutil.exe'
+    CommandLine|contains:
+      - 'cl '
+      - 'clear-log'
+  condition: selection_vssadmin or selection_wmic or selection_bcdedit_recovery or selection_wbadmin or selection_wevtutil
+falsepositives:
+  - Legitimate backup, restore, imaging, or disaster-recovery operations.
+  - Authorized system administration or patching scripts that delete shadow copies or clear logs.
+  - Endpoint management tools performing approved maintenance.
+  - Advise IT teams to validate and whitelist by approved user, parent process, command line, host role, and change-management ticket.
+level: high
+tags:
+  - attack.impact
+  - attack.t1486
+  - attack.defense_evasion
+  - attack.t1490
+  - attack.t1562.001
+  - attack.t1070.001
