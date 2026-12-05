@@ -1,0 +1,46 @@
+title: Detect TLS Certificates Using Deprecated P-256 CA Keys in Chrome HTTPS Connections
+id: ""
+status: draft
+description: Detects TLS/x509 certificate presentations using ECDSA P-256 curves or ECDSA signature algorithms that may be affected by Chrome's planned distrust of P-256 CA keys and broader post-quantum cryptography transition guidance. This helps identify affected internal and external HTTPS services and certificate authorities before enforcement.
+references:
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://blog.google/security/keeping-https-connections-safe-in-chrome/
+  - https://status.pki.goog/incidents/VSQyEJ7pzBoGYGBAkbUG
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662453/joint-statement-from-oncd-nsa-and-cisa-on-recent-advances-in-cryptographic-and/
+  - https://blog.mozilla.org/en/mozilla/post-quantum-transition/
+  - https://words.filippo.io/nsa-advisory/
+  - https://letsencrypt.org/2026/12/03/crypto-algorithms
+  - https://blog.cloudflare.com/project-quantum-leap/
+  - https://thehackernews.com/2026/03/google-develops-merkle-tree.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: network
+  product: zeek
+  service: x509
+detection:
+  selection_curve:
+    certificate.curve:
+      - 'prime256v1'
+      - 'secp256r1'
+      - 'P-256'
+      - 'P256'
+  selection_alg:
+    certificate.sig_alg:
+      - 'ecdsa-with-SHA256'
+      - 'sha256WithECDSA'
+    certificate.key_alg:
+      - 'id-ecPublicKey'
+      - 'ecdsa'
+  condition: selection_curve or selection_alg
+falsepositives:
+  - Legitimate certificates using ECDSA P-256 before the March 2027 Chrome distrust date.
+  - Internal PKI, development, and test environments using P-256 CA keys.
+  - Non-Chrome clients or legacy applications still validating P-256 certificates.
+  - Known certificate issuers or internal CAs explicitly approved after a cryptography inventory review.
+level: medium
+tags:
+  - attack.t1600
