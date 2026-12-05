@@ -1,0 +1,110 @@
+title: EAGERBEE PhantomNet HelloNet Backdoor and Spy Plugin Activity
+id: ''
+status: draft
+description: |
+  Detects Windows process creation patterns associated with EAGERBEE, also tracked as PhantomNet/HelloNet/Ref5961, including its 52-command spy plugin and related HelloInjector/HelloProxy tooling. The rule looks for known tool names, suspicious execution from user-writable paths, DLL/service execution chains, ViPNet update abuse, and common persistence or injection command lines.
+references:
+  - 'https://thehackernews.com/2026/12/hackers-target-russia-and-belarus-with.html'
+  - 'https://securelist.com/eagerbee-phantomnet-2026-backdoors-hellonet/122145/'
+  - 'https://thehackernews.com/2025/01/new-eagerbee-variant-targets-isps-and.html'
+  - 'https://securelist.com/tr/hellonet-vipnet/120700/'
+  - 'https://www.elastic.co/security-labs/threat-command/introducing-the-ref5961-intrusion-set'
+  - 'https://www.elastic.co/security-labs/threat-command/introducing-the-ref5961-intrusion-set#downtown-(smanager/phantomnet)'
+  - 'https://rt-solar.ru/solar-4rays/blog/6328/'
+author: ''
+date: '2026-12-09'
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_known_image:
+    Image|endswith:
+      - '\EagerBee.exe'
+      - '\EagerBee64.exe'
+      - '\PhantomNet.exe'
+      - '\HelloNet.exe'
+      - '\HelloInjector.exe'
+      - '\HelloProxy.exe'
+  selection_known_cmd:
+    CommandLine|contains:
+      - 'EagerBee'
+      - 'PhantomNet'
+      - 'HelloNet'
+      - 'HelloInjector'
+      - 'HelloProxy'
+  selection_susp_path:
+    CommandLine|contains:
+      - 'C:\ProgramData\'
+      - 'C:\Users\Public\'
+      - 'C:\Windows\Temp\'
+      - '\AppData\Local\Temp\'
+      - '\AppData\Roaming\'
+  selection_exec_chain:
+    Image|endswith:
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\dllhost.exe'
+      - '\svchost.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\schtasks.exe'
+      - '\sc.exe'
+    CommandLine|contains:
+      - 'rundll32'
+      - 'regsvr32'
+      - 'sc create'
+      - 'sc.exe create'
+      - 'schtasks /create'
+      - 'schtasks.exe /create'
+      - 'reg add'
+      - 'powershell -enc'
+      - 'powershell -nop'
+      - 'powershell -w hidden'
+      - '-windowstyle hidden'
+      - 'vipnet'
+      - 'ViPNet'
+  filter_vipnet_legit:
+    Image|endswith:
+      - '\vipnet_update.exe'
+      - '\vipnet_client.exe'
+      - '\vipnet_crypto.exe'
+    CommandLine|contains:
+      - 'C:\Program Files\InfoTeCS\ViPNet'
+      - 'C:\Program Files (x86)\InfoTeCS\ViPNet'
+  filter_common_admin:
+    ParentImage|endswith:
+      - '\services.exe'
+      - '\msiexec.exe'
+      - '\trustedinstaller.exe'
+    CommandLine|contains:
+      - 'C:\Program Files\'
+      - 'C:\Program Files (x86)\'
+  condition: selection_known_image or selection_known_cmd or (selection_susp_path and selection_exec_chain and not filter_vipnet_legit and not filter_common_admin)
+falsepositives:
+  - Legitimate software installed or updated from ProgramData, Users\Public, Windows\Temp, or AppData by approved IT deployment tools.
+  - Legitimate ViPNet client, update, or cryptographic components located under InfoTeCS installation directories.
+  - Administrative scripts using PowerShell, sc.exe, schtasks.exe, rundll32.exe, or regsvr32.exe for approved maintenance.
+  - Software installers or updaters that use rundll32.exe, regsvr32.exe, dllhost.exe, or svchost.exe from user-writable paths.
+level: high
+tags:
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.defense_evasion
+  - attack.execution
+  - attack.command_and_control
+  - attack.collection
+  - attack.t1543.003
+  - attack.t1574.002
+  - attack.t1055
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1053.005
+  - attack.t1547.001
+  - attack.t1112
+  - attack.t1071.001
+  - attack.t1105
+  - attack.t1027
+  - attack.t1036
+  - attack.t1056.001
+  - attack.t1113
