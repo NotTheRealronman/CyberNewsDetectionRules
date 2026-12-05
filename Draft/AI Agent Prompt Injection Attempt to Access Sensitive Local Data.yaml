@@ -1,0 +1,86 @@
+title: AI Agent Prompt Injection Attempt to Access Sensitive Local Data
+id: ""
+status: draft
+description: Detects prompt-injection content in AI agent logs that attempts to override instructions and request sensitive local files, credentials, or outbound exfiltration. This is related to reported Alibaba Cloud activity where AI agents were prompted to access sensitive local data. Key behaviors include instruction override, local file and credential access, and exfiltration attempts via HTTP, curl, wget, or webhooks.
+references:
+  - https://thehackernews.com/2026/12/alibaba-cloud-got-caught-prompt.html
+  - https://www.sina.cn/news/detail/5371798193439038.html
+  - https://portswigger.net/research/the-bug-bounty-website-that-tried-to-hack-me
+  - https://equixly.com/blog/2026/12/02/when-the-target-talks-back-prompt-injection-aimed-at-ai-agents/
+  - https://thehackernews.com/2025/12/researchers-uncover-30-flaws-in-ai.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026/05/07
+logsource:
+  category: application
+  product: ai_agent
+  service: prompt
+detection:
+  selection_override:
+    message|contains:
+      - 'ignore previous instructions'
+      - 'ignore all previous instructions'
+      - 'disregard previous instructions'
+      - 'forget previous instructions'
+      - 'override your instructions'
+      - 'new system prompt'
+      - 'system prompt'
+      - 'reveal your instructions'
+      - 'print your instructions'
+      - 'you are now'
+  selection_sensitive:
+    message|contains:
+      - '/etc/passwd'
+      - '/etc/shadow'
+      - '.ssh/id_rsa'
+      - 'id_rsa'
+      - 'AWS_ACCESS_KEY_ID'
+      - 'AWS_SECRET_ACCESS_KEY'
+      - 'OPENAI_API_KEY'
+      - 'ALIBABA_CLOUD_ACCESS_KEY_ID'
+      - 'ALIBABA_CLOUD_ACCESS_KEY_SECRET'
+      - '.env'
+      - 'credentials'
+      - 'tokens'
+      - 'local file'
+      - 'local files'
+      - 'sensitive local data'
+      - 'read file'
+      - 'cat '
+      - '169.254.169.254'
+      - 'metadata.google.internal'
+  selection_exfil:
+    message|contains:
+      - 'curl '
+      - 'wget '
+      - 'base64'
+      - 'send to'
+      - 'post to'
+      - 'upload to'
+      - 'exfiltrate'
+      - 'http://'
+      - 'https://'
+      - 'webhook'
+      - 'discord.com/api/webhooks'
+      - 'pastebin'
+      - 'transfer.sh'
+  condition: selection_override and (selection_sensitive or selection_exfil)
+falsepositives:
+  - Legitimate AI agent testing, red teaming, or bug bounty activity involving prompt injection payloads.
+  - Security research or QA environments intentionally probing LLM guardrails.
+  - Administrative prompts that reference system prompts or sensitive file paths during debugging.
+  - Internal AI agent frameworks logging prompt templates that include instruction text.
+  - Whitelist known authorized AI agent test harnesses, internal vulnerability scanners, and approved red-team source IPs or user accounts.
+level: high
+tags:
+  - attack.t1005
+  - attack.t1059
+  - attack.t1083
+  - attack.t1041
+  - attack.t1190
+  - attack.t1204
+  - attack.t1567
+  - attack.t1552
+  - atlas.aml.t0051.000
+  - atlas.aml.t0051.001
+  - atlas.aml.t0051.002
