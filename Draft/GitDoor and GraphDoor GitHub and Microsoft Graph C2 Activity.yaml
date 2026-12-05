@@ -1,0 +1,81 @@
+title: GitDoor and GraphDoor GitHub and Microsoft Graph C2 Activity
+id: ''
+status: draft
+description: Detects proxy or network requests consistent with GitDoor and GraphDoor espionage backdoors. GitDoor abuses GitHub repository commit history and REST API endpoints such as /repos/<owner>/<repo>/commits, /issues, and /gists as a dead-drop command channel. GraphDoor abuses Microsoft Graph API endpoints such as /v1.0/me/messages, /v1.0/users/, /v1.0/drive/root, and /v1.0/sites/ for tasking and data access. Suspicious indicators include scripted user agents, encoded command parameters, and access to public repository commit data using personal access tokens or OAuth tokens.
+references:
+  - https://thehackernews.com/2026/12/github-commit-history-exposes-80409.html
+  - https://thehackernews.com/2026/11/new-gitdoor-and-graphdoor-backdoors.html
+  - https://apiiro.com/blog/gitdoor
+author: ''
+date: 2026-05-07
+logsource:
+  category: proxy
+detection:
+  selection_github_domain:
+    cs-host|contains: 'api.github.com'
+  selection_github_path:
+    c-uri|contains:
+      - '/repos/'
+      - '/commits'
+      - '/issues'
+      - '/gists'
+      - '/contents'
+      - '/search/commits'
+  selection_graph_domain:
+    cs-host|contains: 'graph.microsoft.com'
+  selection_graph_path:
+    c-uri|contains:
+      - '/v1.0/me/'
+      - '/v1.0/users/'
+      - '/v1.0/sites/'
+      - '/v1.0/drive/'
+      - '/v1.0/me/messages'
+      - '/v1.0/me/mailFolders'
+      - '/v1.0/drive/root'
+  selection_known_ua:
+    c-useragent|contains:
+      - 'GitDoor'
+      - 'GraphDoor'
+  selection_suspicious_ua:
+    c-useragent|contains:
+      - 'python-requests'
+      - 'curl/'
+      - 'Go-http-client'
+      - 'PowerShell'
+      - 'WinHTTP'
+      - 'libwww-perl'
+  selection_encoded:
+    c-uri|contains:
+      - 'base64'
+      - 'command='
+      - 'cmd='
+      - 'exec='
+      - 'payload='
+  filter_known_automation:
+    c-useragent|contains:
+      - 'GitHub Actions'
+      - 'dependabot'
+      - 'renovate'
+      - 'Microsoft Graph'
+      - 'MicrosoftOffice'
+  condition: (selection_known_ua or (((selection_github_domain and selection_github_path) or (selection_graph_domain and selection_graph_path)) and (selection_suspicious_ua or selection_encoded))) and not filter_known_automation
+fields:
+  - cs-host
+  - c-uri
+  - c-useragent
+  - cs-method
+  - c-ip
+falsepositives:
+  - Legitimate CI/CD, developer automation, backup, and monitoring tools using GitHub REST APIs or Microsoft Graph with scripted user agents.
+  - Authorized security testing, red team activity, and vulnerability scanners polling public repositories or Graph endpoints.
+  - Business applications and scripts using Python, curl, Go, PowerShell, or WinHTTP to access GitHub or Microsoft Graph.
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1102
+  - attack.t1102.002
+  - attack.t1071.001
+  - attack.t1059
+  - attack.t1027
+  - attack.t1567
+  - attack.t1528
