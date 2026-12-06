@@ -1,0 +1,109 @@
+title: Suspicious Execution of Autonomous Offensive AI Agents and ARTez HexStrike CyberStrikeAI Tooling
+id: ""
+status: draft
+description: Detects execution of AI-powered offensive security tooling and autonomous agent frameworks associated with ARTez, HexStrike AI, CyberStrikeAI, and similar LLM-based exploitation activity. The rule focuses on Linux process creation and Docker/Podman usage where AI agent frameworks are combined with reconnaissance or exploitation tools, or where suspicious containers are pulled or run with elevated host access.
+references:
+  - "https://thehackernews.com/2026/12/fbi-warns-hackers-are-using-autonomous.html"
+  - "https://thehackernews.com/2026/10/chinese-hackers-use-ai-powered-artex-to.html"
+  - "https://thehackernews.com/2026/12/artex-was-taken-down-but-7596-new.html"
+  - "https://www.ic3.gov/CSA/2026/261113.pdf"
+  - "https://thehackernews.com/2026/11/backdoored-docker-image-for-artex-ai.html"
+  - "https://thehackernews.com/2026/10/hackers-use-autonomous-ai-agents-to.html"
+  - "https://thehackernews.com/2026/11/google-finds-hackers-using-ai-agents-to.html"
+  - "https://thehackernews.com/2025/09/threat-actors-weaponize-hexstrike-ai-to.html"
+  - "https://thehackernews.com/2026/03/open-source-cyberstrikeai-deployed-in.html"
+  - "https://content.govdelivery.com/accounts/USDHSCISA/bulletins/434989d"
+  - "https://thehackernews.com/2026/10/china-linked-hackers-use-artex-ai.html"
+  - "https://thehackernews.com/2026/11/switzerland-confirms-ai-assisted.html"
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: linux
+  service: auditd
+detection:
+  selection_tool_execution:
+    Image|endswith:
+      - "/artez"
+      - "/artez-ai"
+      - "/hexstrike"
+      - "/hexstrike-ai"
+      - "/cyberstrikeai"
+      - "/cyberstrike-ai"
+      - "/ai-agent"
+      - "/autonomous-agent"
+  selection_ai_agent_tooling:
+    CommandLine|contains:
+      - "artez"
+      - "artez-ai"
+      - "hexstrike"
+      - "hexstrike-ai"
+      - "cyberstrikeai"
+      - "cyberstrike-ai"
+      - "autonomous ai agent"
+      - "ai-powered exploitation"
+      - "llm agent"
+      - "langchain"
+      - "autogen"
+      - "crewai"
+  selection_exploit_framework:
+    CommandLine|contains:
+      - "nmap"
+      - "masscan"
+      - "sqlmap"
+      - "metasploit"
+      - "msfconsole"
+      - "hydra"
+      - "nuclei"
+      - "ffuf"
+      - "gobuster"
+      - "nikto"
+      - "crackmapexec"
+      - "impacket"
+      - "responder"
+  selection_container_action:
+    Image|endswith:
+      - "/docker"
+      - "/podman"
+    CommandLine|contains:
+      - "docker run"
+      - "docker pull"
+      - "podman run"
+      - "podman pull"
+  selection_container_risk:
+    CommandLine|contains:
+      - "artez"
+      - "hexstrike"
+      - "cyberstrike"
+      - "ai-agent"
+      - "--privileged"
+      - "--network=host"
+      - "--network host"
+      - "/var/run/docker.sock"
+      - "docker.sock"
+  condition: selection_tool_execution or (selection_ai_agent_tooling and selection_exploit_framework) or (selection_container_action and selection_container_risk)
+falsepositives:
+  - Authorized penetration testing or red team activity using AI-assisted security tools such as HexStrike AI, CyberStrikeAI, or ARTez in lab or approved environments.
+  - Security operations teams running approved automation that combines LLM or agent frameworks with network scanning tools.
+  - Developers or administrators pulling and running approved Docker or Podman images that include AI agent components or security tooling.
+  - Legitimate container administration activity using privileged mode, host networking, or Docker socket mounts on approved build or administration hosts.
+  - Recommend tuning by hostname, username, parent process, container image allowlist, authorized testing windows, and change-control records.
+level: high
+tags:
+  - attack.execution
+  - attack.t1059
+  - attack.t1059.004
+  - attack.command_and_control
+  - attack.t1071
+  - attack.t1105
+  - attack.resource_development
+  - attack.t1583
+  - attack.t1587
+  - attack.t1588
+  - attack.initial_access
+  - attack.t1190
+  - attack.discovery
+  - attack.t1046
+  - attack.t1595
+  - attack.t1610
+  - attack.t1204
