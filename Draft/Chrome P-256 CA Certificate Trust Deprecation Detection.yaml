@@ -1,0 +1,43 @@
+title: Chrome P-256 CA Certificate Trust Deprecation Detection
+id:
+status: draft
+description: Detects X.509 CA certificates using NIST P-256 elliptic-curve keys (prime256v1/secp256r1) in TLS traffic. Google Chrome plans to distrust P-256 CA keys in March 2027, so this rule supports inventory and pre-migration detection of affected internal and third-party certificate authorities.
+references:
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://blog.google/security/keeping-https-connections-safe-in-chrome/
+  - https://status.pki.goog/incidents/VSQyEJ7pzBoGYGBAkbUG
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662453/joint-statement-from-oncd-nsa-and-cisa-on-recent-advances-in-cryptographic-and/
+  - https://blog.mozilla.org/en/mozilla/post-quantum-transition/
+  - https://words.filippo.io/nsa-advisory/
+  - https://letsencrypt.org/2026/12/03/crypto-algorithms
+  - https://blog.cloudflare.com/project-quantum-leap/
+  - https://thehackernews.com/2026/03/google-develops-merkle-tree.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author:
+date: 2026/12/15
+logsource:
+  category: network
+  product: zeek
+  service: x509
+detection:
+  selection_ca:
+    basic_constraints.ca: true
+  selection_curve_prime256v1:
+    certificate.curve|contains: 'prime256v1'
+  selection_curve_secp256r1:
+    certificate.curve|contains: 'secp256r1'
+  selection_curve_p256:
+    certificate.curve|contains: 'P-256'
+  condition: selection_ca and (selection_curve_prime256v1 or selection_curve_secp256r1 or selection_curve_p256)
+falsepositives:
+  - Legitimate internal or third-party CA certificates intentionally using P-256 pending migration.
+  - Test, development, or lab certificate authorities using P-256 keys.
+  - Public CA certificates not yet reissued or migrated before the Chrome distrust date.
+  - Whitelist confirmed CA certificates by issuer, subject, and SHA-256 fingerprint after validating the migration plan; exclude known test CAs and update trust stores as part of remediation.
+level: medium
+tags:
+  - attack.t1557
+  - attack.t1553.004
+  - attack.t1588.004
