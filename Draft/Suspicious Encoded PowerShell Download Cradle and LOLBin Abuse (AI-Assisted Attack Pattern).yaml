@@ -1,0 +1,78 @@
+title: Suspicious Encoded PowerShell Download Cradle and LOLBin Abuse (AI-Assisted Attack Pattern)
+id: 9f3b7c2e-6a4d-4e8b-9f12-3c5d7e8a1b2c
+status: draft
+description: |
+  Detects behaviors frequently associated with the AI-assisted threat activity described in
+  "The State of Cybersecurity in the Age of AI" report and its data sources. Modern AI-driven
+  attack chains automate the generation of obfuscated/encoded PowerShell download cradles and
+  abuse signed LOLBins (mshta, regsvr32, certutil, bitsadmin, wscript, cscript) to fetch and
+  execute second-stage payloads with minimal human interaction. This rule flags command-line
+  patterns indicating encoded PowerShell, in-memory execution, remote payload retrieval, and
+  LOLBin-based proxy execution consistent with those automated attack workflows.
+references:
+  - https://thehackernews.com/2026/12/the-state-of-cybersecurity-in-age-of-ai.html
+  - https://report.papryon.com/thehackernews-report
+author: 
+date: 2026/12/15
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_powershell_encoded:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains:
+      - '-enc '
+      - '-EncodedCommand'
+      - 'FromBase64String'
+      - '-w hidden'
+      - '-windowstyle hidden'
+      - '-nop'
+      - '-noninteractive'
+  selection_powershell_cradle:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains:
+      - 'IEX'
+      - 'Invoke-Expression'
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'Invoke-WebRequest'
+      - 'Net.WebClient'
+      - 'Start-BitsTransfer'
+      - 'Invoke-RestMethod'
+  selection_lolbins_remote:
+    Image|endswith:
+      - '\mshta.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\rundll32.exe'
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'javascript:'
+      - 'scrobj.dll'
+      - 'urlcache'
+      - '/transfer'
+      - 'decode'
+  condition: selection_powershell_encoded or selection_powershell_cradle or selection_lolbins_remote
+falsepositives:
+  - Legitimate administration or software deployment invoking encoded PowerShell (e.g., SCCM, Intune, Tanium, Puppet, Chef) - whitelist known parent processes, command hashes, and signing publishers.
+  - Enterprise patch management and update tools using certutil/bitsadmin for download - exclude signed binaries or known update server destinations.
+  - Developers using Invoke-WebRequest/Invoke-RestMethod in scripts - whitelist approved script hash or execution path.
+  - Scheduled maintenance tasks using wscript/cscript - whitelist task names and script paths.
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1027
+  - attack.t1105
+  - attack.t1218.005
+  - attack.t1218.010
+  - attack.t1140
