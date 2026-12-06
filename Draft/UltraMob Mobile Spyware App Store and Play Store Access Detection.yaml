@@ -1,0 +1,51 @@
+title: UltraMob Mobile Spyware App Store and Play Store Access Detection
+id: ""
+status: draft
+description: |
+  Detects proxy/web requests to Apple App Store or Google Play URLs containing the known UltraMob app identifier 6744459741 or UltraMob naming/bundle identifiers. UltraMob is commercial iOS/Android spyware linked to the IPS Intelligence/Morpheus ecosystem and was distributed through the Apple App Store for six months. Related behaviors include abuse of App Store distribution, notification access, Shortcuts/APNs, masquerading, and exfiltration of protected mobile data.
+references:
+  - "https://thehackernews.com/2026/12/commercial-iphone-spyware-ultramob-went.html"
+  - "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
+  - "https://app.sensortower.com/overview/6744459741?country=IT"
+  - "https://www.404media.co/government-malware-was-just-sitting-on-the-apple-app-store-for-months/"
+  - "https://support.apple.com/guide/shortcuts/welcome/ios"
+  - "https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns"
+  - "https://support.google.com/googleplay/answer/2812853?hl=en"
+  - "https://www.ips-intelligence.com/en/about"
+  - "https://osservatorionessuno.org/blog/2026/04/morpheus-a-new-spyware-linked-to-ips-intelligence/"
+author: ""
+date: 2026-05-07
+logsource:
+  category: web
+  product: proxy
+  service: http
+detection:
+  selection_appstore_host:
+    cs-host|endswith:
+      - 'apps.apple.com'
+      - 'play.google.com'
+  selection_ioc:
+    url|contains:
+      - '6744459741'
+      - 'id6744459741'
+      - 'ultramob'
+      - 'ultra-mob'
+      - 'ultra_mob'
+      - 'com.ultramob'
+      - 'com.ultra.mob'
+      - 'ultra.mob'
+  condition: selection_appstore_host and selection_ioc
+falsepositives:
+  - Legitimate user browsing or security research accessing the UltraMob App Store/Play Store listing.
+  - App-store analytics, crawlers, or QA testing that reference the same app ID or name.
+  - Managed app catalog or MDM synchronization that reads App Store metadata for the identifier.
+  - Applications with similar names such as UltraMob or Ultra Mob in unrelated contexts.
+level: critical
+tags:
+  - attack.t1476
+  - attack.t1444
+  - attack.t1517
+  - attack.t1521
+  - attack.t1636
+  - attack.t1646
+  - attack.t1625
