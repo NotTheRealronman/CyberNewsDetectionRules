@@ -1,0 +1,71 @@
+title: Detect Deprecated TLS and Weak Certificate Algorithms Indicating Post-Quantum Cryptography Exposure
+id: ""
+status: draft
+description: Detects TLS sessions that negotiate deprecated protocol versions, weak cipher suites, or weak certificate signature/key algorithms associated with cryptography weaknesses highlighted during AI model testing and post-quantum transition guidance. The rule focuses on exposed RSA, SHA-1, MD5, RC4, 3DES, TLS 1.0/1.1, and ECDSA P-256 CA key usage that may require immediate migration.
+references:
+  - https://thehackernews.com/2026/12/openai-and-anthropic-confirm.html
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+  - https://www.anthropic.com/news/joint-statement-post-quantum-cryptography
+  - https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+  - https://blog.mozilla.org/en/mozilla/post-quantum-transition/
+  - https://letsencrypt.org/2026/12/03/crypto-algorithms
+  - https://thehackernews.com/2026/07/claude-ai-just-cracked-post-quantum.html
+author: ""
+date: 2026-05-07
+logsource:
+  category: network
+  product: zeek
+  service: ssl
+detection:
+  selection_weak_protocol:
+    ssl.version:
+      - 'SSLv3'
+      - 'TLSv1'
+      - 'TLSv1.0'
+      - 'TLSv10'
+      - 'TLSv1.1'
+      - 'TLSv11'
+  selection_weak_cipher:
+    ssl.cipher|contains:
+      - 'RC4'
+      - '3DES'
+      - 'DES'
+      - 'NULL'
+      - 'EXPORT'
+      - 'MD5'
+      - 'SHA1'
+      - 'TLS_RSA_WITH'
+      - '_RSA_'
+      - '_CBC_'
+  selection_weak_cert_signature:
+    ssl.certificate.signature_algorithm|contains:
+      - 'md5'
+      - 'sha1'
+      - 'sha1WithRSAEncryption'
+      - 'ecdsa-with-SHA1'
+      - 'dsa-with-sha1'
+  selection_rsa_cert_key:
+    ssl.certificate.key_algorithm|contains:
+      - 'rsaEncryption'
+  selection_p256_ca_key:
+    ssl.certificate.key_algorithm|contains:
+      - 'id-ecPublicKey'
+    ssl.certificate.key_length:
+      - 256
+    ssl.certificate.basic_constraints|contains:
+      - 'CA:TRUE'
+  condition: selection_weak_protocol or selection_weak_cipher or selection_weak_cert_signature or selection_rsa_cert_key or selection_p256_ca_key
+falsepositives:
+  - Legacy internal applications, IoT devices, printers, embedded systems, or appliances that still require TLS 1.0/1.1 or weak ciphers.
+  - Internal certificate authorities legitimately using ECDSA P-256 during migration; validate certificate purpose, chain, and ownership against approved inventory.
+  - Non-production or test environments where post-quantum migration is not yet complete.
+  - Vulnerability scanners, security assessment tools, and SSL/TLS inventory scanners generating handshakes with legacy algorithms.
+  - Business-approved partner or SaaS endpoints that are documented exceptions and scheduled for migration.
+level: medium
+tags:
+  - attack.t1600
+  - attack.t1557
+  - attack.t1040
+  - attack.t1553.004
