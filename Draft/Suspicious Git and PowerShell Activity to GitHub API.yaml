@@ -1,0 +1,72 @@
+title: Suspicious Git and PowerShell Activity to GitHub API
+ID: ''
+status: draft
+Description: Detects process creation of git.exe or powershell.exe with command lines indicating command and control via GitHub commit history or GraphQL API, as used by GitDoor and GraphDoor backdoors. These backdoors abuse GitHub commits and GraphQL endpoints for espionage command retrieval and exfiltration.
+References:
+  - 'https://thehackernews.com/2026/12/github-commit-history-exposes-80409.html'
+  - 'https://thehackernews.com/2026/11/new-gitdoor-and-graphdoor-backdoors.html'
+  - 'https://apiiro.com/blog/gitdoor'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+Author: ''
+Date: 2026-05-26
+Logsource:
+  Category: process_creation
+  Product: windows
+  Service: security
+Detection:
+  selection_git_commit:
+    Image|endswith: '\git.exe'
+    CommandLine|contains|all:
+      - 'commit'
+      - '--author'
+      - '-m'
+    CommandLine|contains:
+      - 'base64'
+      - 'graphql'
+      - 'api.github.com'
+  selection_git_push:
+    Image|endswith: '\git.exe'
+    CommandLine|contains|all:
+      - 'push'
+      - 'origin'
+    CommandLine|contains:
+      - 'https://github.com/'
+      - 'https://api.github.com/'
+      - 'graphql.github.com'
+  selection_powershell_github:
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains|all:
+      - 'Invoke-RestMethod'
+      - 'github'
+    CommandLine|contains:
+      - 'api.github.com'
+      - 'graphql'
+      - 'commits'
+  selection_curl_github:
+    Image|endswith:
+      - '\curl.exe'
+      - '\wget.exe'
+    CommandLine|contains:
+      - 'api.github.com'
+      - 'graphql.github.com'
+    CommandLine|contains:
+      - '-d'
+      - '--data'
+      - '-X POST'
+  condition: selection_git_commit or selection_git_push or selection_powershell_github or selection_curl_github
+False Positives:
+  - Legitimate developers using git commit with base64 encoded data or pushing to GitHub.
+  - Automated CI/CD pipelines interacting with GitHub API via PowerShell or curl.
+  - Security tools or scripts that query GitHub for repository information.
+  - Administrators using git to manage configuration with commit messages containing 'base64' or 'graphql'.
+  - Recommend excluding known developer accounts, CI/CD service accounts, and whitelisting specific repository URLs or command-line patterns.
+Level: high
+tags:
+  - attack.command_and_control
+  - attack.exfiltration
+  - attack.defense_evasion
+  - attack.t1102
+  - attack.t1105
+  - attack.t1071.001
+  - attack.t1568
+  - attack.t1001
