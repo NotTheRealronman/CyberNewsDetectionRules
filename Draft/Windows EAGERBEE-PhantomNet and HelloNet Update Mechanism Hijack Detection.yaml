@@ -1,0 +1,102 @@
+title: "Windows EAGERBEE/PhantomNet and HelloNet Update Mechanism Hijack Detection"
+id: ""
+status: draft
+description: "Detects suspicious Windows process creation associated with EAGERBEE, PhantomNet, HelloNet, HelloInjector, and HelloProxy activity, including hijacked TrueConf/ViPNet update mechanisms spawning loaders, creating services, or scheduling tasks."
+references:
+  - https://thehackernews.com/2026/12/hackers-target-russia-and-belarus-with.html
+  - https://securelist.com/eagerbee-phantomnet-2026-backdoors-hellonet/122145/
+  - https://thehackernews.com/2025/01/new-eagerbee-variant-targets-isps-and.html
+  - https://thehackernews.com/2026/08/head-mare-exploits-trueconf-flaws-to.html#vipnet-update-mechanism-hijacked-to-deploy-helloinjector-and-helloproxy
+  - https://securelist.com/tr/hellonet-vipnet/120700/
+  - https://www.elastic.co/security-labs/threat-command/introducing-the-ref5961-intrusion-set
+  - https://rt-solar.ru/solar-4rays/blog/6328/
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_terms_cmd:
+    CommandLine|contains:
+      - 'EAGERBEE'
+      - 'PhantomNet'
+      - 'HelloNet'
+      - 'HelloInjector'
+      - 'HelloProxy'
+  selection_terms_img:
+    Image|contains:
+      - 'EAGERBEE'
+      - 'PhantomNet'
+      - 'HelloInjector'
+      - 'HelloProxy'
+  selection_loader_parent:
+    ParentImage|endswith:
+      - '\TrueConf.exe'
+      - '\trueconf.exe'
+      - '\vipnet.exe'
+      - '\vipnet_client.exe'
+      - '\vipnet_update.exe'
+      - '\ViPNet Update.exe'
+  selection_loader_child:
+    Image|endswith:
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\mshta.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+  selection_loader_susp_path:
+    CommandLine|contains:
+      - '\AppData\Local\Temp\'
+      - '\Windows\Temp\'
+      - '\ProgramData\'
+      - '\Users\Public\'
+  selection_sc_create:
+    Image|endswith: '\sc.exe'
+    CommandLine|contains: 'create'
+  selection_sc_suspect:
+    CommandLine|contains:
+      - 'TrueConf'
+      - 'ViPNet'
+      - 'Hello'
+      - 'Phantom'
+      - 'EAGERBEE'
+      - '\Temp\'
+      - '\ProgramData\'
+      - '\Users\Public\'
+  selection_schtasks_create:
+    Image|endswith: '\schtasks.exe'
+    CommandLine|contains: '/create'
+  selection_schtasks_suspect:
+    CommandLine|contains:
+      - 'TrueConf'
+      - 'ViPNet'
+      - 'Hello'
+      - 'Phantom'
+      - 'EAGERBEE'
+      - '\Temp\'
+      - '\ProgramData\'
+      - '\Users\Public\'
+  condition: selection_terms_cmd or selection_terms_img or (selection_loader_parent and selection_loader_child and selection_loader_susp_path) or (selection_sc_create and selection_sc_suspect) or (selection_schtasks_create and selection_schtasks_suspect)
+falsepositives:
+  - Legitimate TrueConf or ViPNet updates, installers, and maintenance scripts may spawn cmd, powershell, rundll32, or regsvr32 and create services or scheduled tasks.
+  - Administrative service creation or scheduled tasks referencing ProgramData, Temp, or Users\Public paths may be legitimate in some environments.
+  - Security or inventory tools may use similar parent-child process relationships.
+  - Validate digital signatures, file hashes, parent process paths, command-line context, and allowlist approved updater binaries, service names, and scheduled task names.
+level: high
+tags:
+  - attack.t1055
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1053.005
+  - attack.t1543.003
+  - attack.t1574.002
+  - attack.t1218.010
+  - attack.t1218.011
+  - attack.t1036
+  - attack.t1027
+  - attack.t1071
+  - attack.t1105
+  - attack.t1195
