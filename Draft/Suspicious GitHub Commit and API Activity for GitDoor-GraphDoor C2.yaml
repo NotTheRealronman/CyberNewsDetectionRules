@@ -1,0 +1,58 @@
+title: Suspicious GitHub Commit and API Activity for GitDoor/GraphDoor C2
+id: ""
+status: draft
+description: Detects GitHub audit log events consistent with abuse of GitHub commit history, repositories, issues, and workflow APIs as command-and-control channels for GitDoor/GraphDoor-style backdoors. The rule focuses on programmatic POST activity to commit, contents, issues, or workflow endpoints using scripting or non-browser user agents.
+references:
+  - https://thehackernews.com/2026/12/github-commit-history-exposes-80409.html
+  - https://thehackernews.com/2026/11/new-gitdoor-and-graphdoor-backdoors.html
+  - https://apiiro.com/blog/gitdoor
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRnd0TWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: application
+  product: github
+  service: audit
+detection:
+  selection_action:
+    action:
+      - "git.push"
+      - "git.clone"
+      - "git.fetch"
+      - "repo.create"
+      - "repo.download_zip"
+      - "workflows.create"
+      - "workflows.dispatch"
+      - "issue.create"
+      - "issue_comment.create"
+  selection_api_path:
+    request_method: "POST"
+    request_path|contains:
+      - "/repos/"
+      - "/git/commits"
+      - "/contents/"
+      - "/issues"
+      - "/issues/"
+      - "/actions/workflows"
+      - "/dispatches"
+  selection_suspicious_user_agent:
+    user_agent|contains:
+      - "python-requests"
+      - "curl"
+      - "PowerShell"
+      - "Go-http-client"
+      - "GitDoor"
+      - "GraphDoor"
+  condition: selection_action and selection_api_path and selection_suspicious_user_agent
+falsepositives:
+  - Legitimate developers and CI/CD automation using personal access tokens to push commits, create issues, or dispatch workflows.
+  - Repository mirroring, backup, or migration scripts that use curl, Python requests, PowerShell, or Go HTTP clients.
+  - Authorized security scanning and repository management tools.
+  - Service accounts with known repositories and expected high-volume GitHub API usage.
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1102.002
+  - attack.t1071.001
+  - attack.t1059.001
+  - attack.t1041
