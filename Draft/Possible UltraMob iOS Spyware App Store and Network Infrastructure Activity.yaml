@@ -1,0 +1,112 @@
+title: Possible UltraMob iOS Spyware App Store and Network Infrastructure Activity
+id: ''
+status: draft
+description: Detects proxy/web traffic referencing UltraMob and related commercial iOS/Android spyware campaign indicators, including App Store app ID 6744459741, Morpheus/IPS Intelligence-linked infrastructure, Fomopeek, SparkCat, TzRat, Coruna/load-root-loot, and Apple Shortcuts abuse paths.
+references:
+  - 'https://thehackernews.com/2026/12/commercial-iphone-spyware-ultramob-went.html'
+  - 'https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/'
+  - 'https://app.sensortower.com/overview/6744459741?country=IT'
+  - 'https://support.apple.com/guide/shortcuts/welcome/ios'
+  - 'https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns'
+  - 'https://github.com/forcequitOS/bad_query'
+  - 'https://thehackernews.com/2026/12/new-tzrat-android-malware-silently.html'
+  - 'https://thehackernews.com/2025/02/androids-new-feature-blocks-fraudsters.html'
+  - 'https://www.404media.co/government-malware-was-just-sitting-on-the-apple-app-store-for-months/'
+  - 'https://thehackernews.com/2026/04/new-sparkcat-variant-in-ios-android.html'
+  - 'https://thehackernews.com/2026/04/26-fakewallet-apps-found-on-apple-app.html'
+  - 'https://slowmist.medium.com/threat-intelligence-analysis-of-fomopeek-app-store-poisoning-and-ios-kernel-exploitation-e568762d11ca'
+  - 'https://www.iverify.com/blog/fomopeek-app-store-exploit'
+  - 'https://thehackernews.com/2026/12/whatsapp-to-force-iphone-users-to.html'
+  - 'https://research.veryserious.systems/load-root-loot-coruna-ios-hits-the-mainstream/'
+  - 'https://husseinsaleh.com/2026/12/01/fake-meta-ads-manager-apps-pass-app-store-review-apple-ads/'
+  - 'https://thehackernews.com/2025/10/chrome-zero-day-exploited-to-deliver.html'
+  - 'https://thehackernews.com/2026/04/whatsapp-alerts-200-users-after-fake.html'
+  - 'https://osservatorionessuno.org/nascondino/ips/'
+  - 'https://thehackernews.com/2024/02/meta-warns-of-8-spyware-firms-targeting.html'
+  - 'https://www.ips-intelligence.com/en/about'
+  - 'https://osservatorionessuno.org/blog/2026/04/morpheus-a-new-spyware-linked-to-ips-intelligence/'
+author: ''
+date: '2026-05-09'
+logsource:
+  category: proxy
+detection:
+  selection_host:
+    cs-host|contains:
+      - 'ultramob'
+      - 'morpheus'
+      - 'fomopeek'
+      - 'sparkcat'
+      - 'tzrat'
+      - 'bad_query'
+      - 'coruna'
+      - 'load-root-loot'
+      - 'ips-intelligence'
+  selection_uri:
+    c-uri|contains:
+      - 'ultramob'
+      - 'morpheus'
+      - 'fomopeek'
+      - 'sparkcat'
+      - 'tzrat'
+      - 'bad_query'
+      - 'coruna'
+      - 'load-root-loot'
+      - 'ips-intelligence'
+      - '6744459741'
+      - 'id6744459741'
+      - 'shortcuts://'
+      - 'icloud.com/shortcuts'
+      - '/shortcuts/'
+  selection_query:
+    c-uri-query|contains:
+      - 'ultramob'
+      - 'morpheus'
+      - 'fomopeek'
+      - 'sparkcat'
+      - 'tzrat'
+      - 'bad_query'
+      - 'coruna'
+      - 'load-root-loot'
+      - 'ips-intelligence'
+      - '6744459741'
+      - 'id6744459741'
+      - 'shortcuts://'
+      - 'icloud.com/shortcuts'
+  selection_url:
+    url|contains:
+      - 'ultramob'
+      - 'morpheus'
+      - 'fomopeek'
+      - 'sparkcat'
+      - 'tzrat'
+      - 'bad_query'
+      - 'coruna'
+      - 'load-root-loot'
+      - 'ips-intelligence'
+      - '6744459741'
+      - 'id6744459741'
+      - 'shortcuts://'
+      - 'icloud.com/shortcuts'
+      - '/shortcuts/'
+  condition: 1 of selection_*
+falsepositives:
+  - Legitimate security research, malware analysis, or threat-intelligence browsing that references UltraMob, Morpheus, Fomopeek, SparkCat, TzRat, Coruna, IPS Intelligence, or the App Store ID 6744459741.
+  - App Store page access to app ID 6744459741 by administrators, security teams, or users investigating the application.
+  - Benign Apple Shortcuts usage, including iCloud Shortcuts links, automation administration, and users importing legitimate shortcuts.
+  - Generic keyword matches for terms such as Morpheus, Coruna, SparkCat, or load-root-loot in vendor documentation, software repositories, or news sites.
+  - Allowlist known security-research source IPs, proxy user agents, and approved App Store/Shortcuts administrative traffic after validation.
+level: high
+tags:
+  - attack.initial_access
+  - attack.persistence
+  - attack.defense_evasion
+  - attack.collection
+  - attack.command_and_control
+  - attack.exfiltration
+  - attack.t1475
+  - attack.t1404
+  - attack.t1071.001
+  - attack.t1105
+  - attack.t1041
+  - attack.t1437
+  - attack.t1417
