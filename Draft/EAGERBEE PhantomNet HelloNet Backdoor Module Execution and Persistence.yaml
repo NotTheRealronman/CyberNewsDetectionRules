@@ -1,0 +1,68 @@
+title: EAGERBEE PhantomNet HelloNet Backdoor Module Execution and Persistence
+id: ""
+status: draft
+description: >
+  Detects process creation events associated with EAGERBEE, PhantomNet, HelloNet,
+  HelloInjector, and HelloProxy tooling. EAGERBEE is a modular backdoor with a
+  52-command spy plugin used in targeted espionage against Russia and Belarus;
+  related activity includes DLL side-loading, service creation, scheduled task
+  persistence, and command-and-control communications.
+references:
+  - "https://thehackernews.com/2026/12/hackers-target-russia-and-belarus-with.html"
+  - "https://securelist.com/eagerbee-phantomnet-2026-backdoors-hellonet/122145/"
+  - "https://securelist.com/tr/hellonet-vipnet/120700/"
+  - "https://www.elastic.co/security-labs/threat-command/introducing-the-ref5961-intrusion-set"
+  - "https://rt-solar.ru/solar-4rays/blog/6328/"
+author: ""
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_module_image:
+    Image|endswith:
+      - '\eagerbee.exe'
+      - '\phantomnet.exe'
+      - '\hellonet.exe'
+      - '\helloinjector.exe'
+      - '\helloproxy.exe'
+  selection_module_cmdline:
+    CommandLine|contains:
+      - 'eagerbee'
+      - 'phantomnet'
+      - 'hellonet'
+      - 'helloinjector'
+      - 'helloproxy'
+  selection_vipnet_child:
+    ParentImage|contains: '\vipnet'
+    Image|endswith:
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\powershell.exe'
+      - '\cmd.exe'
+    CommandLine|contains:
+      - 'helloinjector'
+      - 'helloproxy'
+      - 'hellonet'
+  condition: selection_module_image or selection_module_cmdline or selection_vipnet_child
+falsepositives:
+  - Legitimate administrative scripts, software deployment, or troubleshooting that reference the same strings in command lines.
+  - Security testing, red-team exercises, or EDR/SIEM validation using named test modules.
+  - Signed or approved vendor binaries with command lines containing generic substrings; verify signer, hash, parent process, and path before excluding.
+  - Exclude known-good administrative scripts and signed binaries only after validating they do not load untrusted DLLs or create unexpected services/tasks.
+level: high
+tags:
+  - attack.execution
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.defense_evasion
+  - attack.command_and_control
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1055
+  - attack.t1574.002
+  - attack.t1543.003
+  - attack.t1053.005
+  - attack.t1071.001
+  - attack.t1105
