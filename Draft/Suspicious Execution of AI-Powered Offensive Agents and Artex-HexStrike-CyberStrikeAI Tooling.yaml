@@ -1,0 +1,93 @@
+title: Suspicious Execution of AI-Powered Offensive Agents and Artex/HexStrike/CyberStrikeAI Tooling
+id: ''
+status: draft
+description: Detects execution, download, or container deployment of AI-powered autonomous attack tooling associated with Artex AI, HexStrike AI, CyberStrikeAI, and related campaigns targeting government and critical infrastructure. The rule looks for offensive AI framework command-line keywords, suspicious Docker/Podman image usage, and download of such tooling.
+references:
+  - 'https://thehackernews.com/2026/12/fbi-warns-hackers-are-using-autonomous.html'
+  - 'https://thehackernews.com/2026/10/chinese-hackers-use-ai-powered-artex-to.html'
+  - 'https://thehackernews.com/2026/12/artex-was-taken-down-but-7596-new.html'
+  - 'https://www.ic3.gov/CSA/2026/261113.pdf'
+  - 'https://thehackernews.com/2026/11/backdoored-docker-image-for-artex-ai.html'
+  - 'https://thehackernews.com/2026/10/hackers-use-autonomous-ai-agents-to.html'
+  - 'https://thehackernews.com/2026/11/google-finds-hackers-using-ai-agents-to.html'
+  - 'https://thehackernews.com/2025/09/threat-actors-weaponize-hexstrike-ai-to.html'
+  - 'https://thehackernews.com/2026/03/open-source-cyberstrikeai-deployed-in.html'
+  - 'https://content.govdelivery.com/accounts/USDHSCISA/bulletins/434989d'
+  - 'https://thehackernews.com/2026/10/china-linked-hackers-use-artex-ai.html'
+  - 'https://thehackernews.com/2026/11/switzerland-confirms-ai-assisted.html'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ''
+date: 2026-05-07
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection_tool_names:
+    Image|endswith:
+      - '/artex'
+      - '/artex-ai'
+      - '/hexstrike'
+      - '/hexstrike-ai'
+      - '/cyberstrike'
+      - '/cyberstrikeai'
+      - '/cyberstrike-ai'
+  selection_ai_agent_execution:
+    Image|endswith:
+      - '/python'
+      - '/python3'
+      - '/bash'
+      - '/sh'
+      - '/docker'
+      - '/podman'
+    CommandLine|contains:
+      - 'artex'
+      - 'hexstrike'
+      - 'cyberstrikeai'
+      - 'cyberstrike-ai'
+      - 'autonomous agent'
+      - 'autonomous-ai'
+      - 'ai-agent'
+      - 'offensive-ai'
+      - 'ai pentest'
+      - 'ai red team'
+  selection_docker_suspicious:
+    Image|endswith:
+      - '/docker'
+      - '/podman'
+    CommandLine|contains:
+      - 'artex'
+      - 'hexstrike'
+      - 'cyberstrike'
+      - 'ai-agent'
+      - 'offensive-ai'
+      - 'autonomous-ai'
+  selection_download_ai_tooling:
+    Image|endswith:
+      - '/curl'
+      - '/wget'
+    CommandLine|contains:
+      - 'artex'
+      - 'hexstrike'
+      - 'cyberstrike'
+      - 'ai-agent'
+      - 'offensive-ai'
+      - 'autonomous-ai'
+  condition: selection_tool_names or selection_ai_agent_execution or selection_docker_suspicious or selection_download_ai_tooling
+falsepositives:
+  - Approved security research, penetration testing, red-team exercises, or AI security training involving these tool names.
+  - Legitimate administrative use of Docker/Podman with image or command-line strings matching AI/security tooling; verify image digests and allowlist known approved images.
+  - Software development or CI/CD pipelines that reference generic terms such as "ai-agent" or "offensive-ai"; restrict to known hosts and approved repositories.
+level: high
+tags:
+  - attack.execution
+  - attack.command_and_control
+  - attack.resource_development
+  - attack.t1059
+  - attack.t1059.004
+  - attack.t1071
+  - attack.t1105
+  - attack.t1204
+  - attack.t1587
+  - attack.t1587.001
+  - attack.t1608
+  - attack.t1610
