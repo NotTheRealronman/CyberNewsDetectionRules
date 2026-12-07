@@ -1,0 +1,62 @@
+title: Detect Deprecated TLS and Quantum-Vulnerable Cryptography Usage
+id: ""
+status: draft
+description: Detects network TLS/SSL sessions negotiating deprecated protocol versions, weak cipher suites, static RSA key exchange, or weak elliptic curves. The rule is aligned with guidance and reporting around post-quantum cryptography transition, AI-assisted cryptographic weakness discovery, CA distrust of legacy keys, and urgent migration away from quantum-vulnerable cryptography.
+references:
+  - https://thehackernews.com/2026/12/openai-and-anthropic-confirm.html
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+  - https://www.anthropic.com/news/joint-statement-post-quantum-cryptography
+  - https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+  - https://blog.mozilla.org/en/mozilla/post-quantum-transition/
+  - https://letsencrypt.org/2026/12/03/crypto-algorithms
+  - https://thehackernews.com/2026/07/claude-ai-just-cracked-post-quantum.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: network
+  product: zeek
+  service: ssl
+detection:
+  selection_legacy_tls_version:
+    version:
+      - "SSLv2"
+      - "SSLv3"
+      - "TLSv10"
+      - "TLSv11"
+  selection_weak_cipher:
+    cipher|contains:
+      - "RC4"
+      - "3DES"
+      - "DES"
+      - "NULL"
+      - "EXPORT"
+      - "MD5"
+  selection_static_rsa_key_exchange:
+    cipher|startswith:
+      - "TLS_RSA_"
+      - "SSL_RSA_"
+  selection_weak_elliptic_curve:
+    curve:
+      - "secp192r1"
+      - "prime192v1"
+      - "secp224r1"
+      - "sect163k1"
+      - "sect163r2"
+      - "sect233k1"
+      - "sect233r1"
+  condition: selection_legacy_tls_version or selection_weak_cipher or selection_static_rsa_key_exchange or selection_weak_elliptic_curve
+falsepositives:
+  - Legitimate legacy internal applications, appliances, or embedded devices that still require TLS 1.0/1.1 or weak cipher suites.
+  - Vulnerability scanners, TLS inventory tools, or security testing platforms intentionally probing deprecated cryptographic configurations.
+  - Authorized business-to-business integrations with third parties that have not yet migrated to modern TLS configurations.
+  - IT teams should inventory affected sources/destinations, verify certificate and cipher policy ownership, and document approved legacy exceptions with expiration dates before suppressing alarms.
+level: medium
+tags:
+  - attack.defense_evasion
+  - attack.t1600
+  - attack.t1557
+  - attack.t1040
+  - attack.t1573
