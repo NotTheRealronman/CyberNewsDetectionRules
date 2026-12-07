@@ -1,0 +1,42 @@
+title: Detect P-256 secp256r1 CA Certificate Usage in TLS/Chrome Traffic
+id: ''
+status: draft
+description: Detects TLS/X.509 certificates using the NIST P-256 elliptic curve (secp256r1/prime256v1), relevant to Google Chrome's planned distrust of P-256 CA keys in March 2027 and related post-quantum cryptography transition advisories. This rule is intended for certificate inventory and compliance monitoring, not as direct evidence of malicious activity.
+references:
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+  - https://blog.google/security/keeping-https-connections-safe-in-chrome/
+  - https://status.pki.goog/incidents/VSQyEJ7pzBoGYGBAkbUG
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662453/joint-statement-from-oncd-nsa-and-cisa-on-recent-advances-in-cryptographic-and/
+  - https://blog.mozilla.org/en/mozilla/post-quantum-transition/
+  - https://words.filippo.io/nsa-advisory/
+  - https://letsencrypt.org/2026/12/03/crypto-algorithms
+  - https://blog.cloudflare.com/project-quantum-leap/
+  - https://thehackernews.com/2026/03/google-develops-merkle-tree.html
+author: ''
+date: 2026-12-10
+logsource:
+  category: network
+  product: zeek
+  service: x509
+detection:
+  selection_key_alg:
+    x509.certificate.key_alg: 'ecdsa'
+  selection_curve:
+    x509.certificate.curve:
+      - 'secp256r1'
+      - 'prime256v1'
+      - 'P-256'
+  condition: selection_key_alg and selection_curve
+falsepositives:
+  - Legitimate TLS services, internal applications, and public websites using P-256 ECDSA certificates are expected and should not be treated as malicious.
+  - Development, testing, and certificate-rotation systems may legitimately issue or use P-256 certificates.
+  - Tune to CA certificates only if the log parser exposes X.509 basic constraints or CA metadata, because this rule detects P-256 certificate usage broadly.
+level: medium
+tags:
+  - attack.t1557
+  - attack.t1040
+  - attack.t1573
+  - attack.t1587.003
+  - attack.t1553.004
