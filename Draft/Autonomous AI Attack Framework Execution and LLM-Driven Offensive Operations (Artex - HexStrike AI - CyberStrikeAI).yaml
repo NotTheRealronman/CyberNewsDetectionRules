@@ -1,0 +1,116 @@
+title: Autonomous AI Attack Framework Execution and LLM-Driven Offensive Operations (Artex / HexStrike AI / CyberStrikeAI)
+id: ""
+status: draft
+description: >
+  Detects execution of autonomous offensive-security AI frameworks abused by
+  nation-state and criminal actors (reported by the FBI and partners as "Artex",
+  also observed as HexStrike AI, CyberStrikeAI and similar LLM-orchestrated
+  offensive agents). These frameworks chain large language models with common
+  offensive utilities (nmap, nuclei, sqlmap, ffuf, masscan, Metasploit, Cobalt
+  Strike or Sliver) to autonomously scan, exploit and persist in government and
+  critical-infrastructure environments, frequently deployed as a backdoored
+  Docker image on victim or actor-controlled infrastructure. The rule alerts on
+  the framework names, container deployment of the AI attack image, and on shell
+  or interpreter command lines that combine LLM API endpoints with offensive
+  tooling indicative of autonomous agent orchestration.
+references:
+  - "https://thehackernews.com/2026/12/fbi-warns-hackers-are-using-autonomous.html"
+  - "https://thehackernews.com/2026/10/chinese-hackers-use-ai-powered-artex-to.html"
+  - "https://thehackernews.com/2026/12/artex-was-taken-down-but-7596-new.html"
+  - "https://www.ic3.gov/CSA/2026/261113.pdf"
+  - "https://thehackernews.com/2026/11/backdoored-docker-image-for-artex-ai.html"
+  - "https://thehackernews.com/2026/10/hackers-use-autonomous-ai-agents-to.html"
+  - "https://thehackernews.com/2026/11/google-finds-hackers-using-ai-agents-to.html"
+  - "https://thehackernews.com/2025/09/threat-actors-weaponize-hexstrike-ai-to.html"
+  - "https://thehackernews.com/2026/03/open-source-cyberstrikeai-deployed-in.html"
+  - "https://content.govdelivery.com/accounts/USDHSCISA/bulletins/434989d"
+  - "https://thehackernews.com/2026/10/china-linked-hackers-use-artex-ai.html"
+  - "https://thehackernews.com/2026/11/switzerland-confirms-ai-assisted.html"
+author: ""
+date: 2026/12/05
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection_framework_keywords:
+    CommandLine|contains:
+      - 'artex'
+      - 'artex-ai'
+      - 'artexai'
+      - 'hexstrike'
+      - 'hexstrike-ai'
+      - 'cyberstrikeai'
+      - 'cyberstrike_ai'
+      - 'hackingbuddygpt'
+      - 'hacking_buddy'
+      - 'xoffense'
+      - 'pentestgpt'
+      - 'autonomous_agent'
+      - 'autonomous-agent'
+      - 'ai_pentest'
+      - 'ai-pentest'
+  selection_container_ai_image:
+    Image|endswith:
+      - '/docker'
+      - '/podman'
+      - '/nerdctl'
+    CommandLine|contains:
+      - ' run '
+    CommandLine|contains|any:
+      - 'artex'
+      - 'hexstrike'
+      - 'cyberstrike'
+      - 'pentest-ai'
+      - 'ai-pentest'
+      - 'hackingbuddy'
+      - 'autopen'
+  selection_llm_endpoints:
+    CommandLine|contains:
+      - 'api.anthropic.com'
+      - 'api.openai.com'
+      - 'generativelanguage.googleapis.com'
+      - 'api.deepseek.com'
+      - 'api.mistral.ai'
+      - 'api.groq.com'
+      - 'openrouter.ai/api'
+      - 'api.together.xyz'
+      - 'api.x.ai'
+  selection_offensive_tooling:
+    CommandLine|contains:
+      - 'nmap '
+      - 'masscan '
+      - 'nuclei '
+      - 'sqlmap '
+      - 'ffuf '
+      - 'nikto '
+      - 'gobuster '
+      - 'metasploit'
+      - 'msfconsole'
+      - 'cobaltstrike'
+      - 'sliver-client'
+      - 'havoc'
+      - 'impacket'
+      - 'certipy'
+  condition: selection_framework_keywords or selection_container_ai_image or (selection_llm_endpoints and selection_offensive_tooling)
+falsepositives:
+  - Authorized red team, purple team, or penetration-testing engagements that intentionally use AI-assisted offensive tooling (Artex, HexStrike AI, CyberStrikeAI) from sanctioned jump hosts.
+  - Security engineering or CI/CD pipelines pulling, building, or testing containers whose names or paths contain the keywords above.
+  - Detection-engineering or malware-analysis sandboxes that legitimately execute offensive tooling and LLM API clients.
+  - Developers or data-science workloads calling LLM provider APIs from hosts that also run network utilities; exclude hosts with approved egress to LLM APIs and documented business purpose.
+  - IT team guidance: supply asset owner, approved change/ticket ID, expected parent process, container image digest and destination LLM API FQDN to allowlist genuine activity; tune by excluding known pentest jump hosts, CI runners and approved LLM-proxy endpoints rather than suppressing the rule globally.
+level: high
+tags:
+  - attack.execution
+  - attack.command_and_control
+  - attack.resource_development
+  - attack.t1059
+  - attack.t1059.004
+  - attack.t1059.006
+  - attack.t1610
+  - attack.t1595
+  - attack.t1595.002
+  - attack.t1190
+  - attack.t1071.001
+  - attack.t1105
+  - attack.t1587.001
+  - attack.t1588.002
