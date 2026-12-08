@@ -1,0 +1,61 @@
+title: Detection of Deprecated TLS and Legacy X.509 Cryptography Linked to Post-Quantum Transition Weaknesses
+id: ""
+status: draft
+description: Detects network TLS negotiations and certificate metadata using deprecated cryptographic algorithms or legacy protocol versions such as SSLv2, SSLv3, TLS 1.0/1.1, RC4, 3DES, DES, NULL, EXPORT, MD5, SHA1, and CBC-based cipher suites. This rule is related to reported Internet cryptography weaknesses identified during AI model testing and NSA/Anthropic post-quantum transition guidance, including risks around legacy P-256 CA key trust and deprecated certificate algorithms that should be migrated to post-quantum cryptography.
+references:
+  - "https://thehackernews.com/2026/12/openai-and-anthropic-confirm.html"
+  - "https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html"
+  - "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/"
+  - "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography"
+  - "https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html"
+  - "https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html"
+  - "https://blog.mozilla.org/en/mozilla/post-quantum-transition/"
+  - "https://letsencrypt.org/2026/12/03/crypto-algorithms"
+  - "https://thehackernews.com/2026/07/claude-ai-just-cracked-post-quantum.html"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026-05-07
+logsource:
+  category: network
+  product: zeek
+  service: ssl
+detection:
+  selection_weak_tls:
+    version:
+      - 'SSLv2'
+      - 'SSLv3'
+      - 'TLSv1'
+      - 'TLSv1.0'
+      - 'TLSv1.1'
+      - 'TLSv10'
+      - 'TLSv11'
+  selection_weak_cipher:
+    cipher:
+      - '*RC4*'
+      - '*3DES*'
+      - '*DES*'
+      - '*NULL*'
+      - '*EXPORT*'
+      - '*MD5*'
+      - '*CBC*'
+  selection_legacy_cert:
+    certificate.sig_alg:
+      - '*md5*'
+      - '*sha1*'
+    certificate.key_alg:
+      - 'rsaEncryption'
+      - 'id-ecPublicKey'
+  condition: selection_weak_tls or selection_weak_cipher or selection_legacy_cert
+falsepositives:
+  - Legacy internal applications, IoT devices, embedded systems, medical devices, or OT assets that still require TLS 1.0/1.1 or CBC cipher suites.
+  - Old browsers, scanners, vulnerability assessment tools, or TLS inspection/proxy systems that intentionally negotiate legacy cryptography.
+  - Non-production test labs validating compatibility with deprecated cryptographic algorithms.
+  - Certificates using RSA or ECDSA for interoperability or legacy CA-chain requirements; validate whether the specific certificate is outside the intended post-quantum migration scope.
+  - IT teams should whitelist known legacy assets by source IP, destination IP, SNI, certificate subject/issuer, and business justification, and should prioritize migration to TLS 1.2+/1.3 and post-quantum-ready cryptography.
+level: high
+tags:
+  - attack.t1600
+  - attack.t1557
+  - attack.t1040
+  - attack.t1573
+  - attack.t1553
