@@ -1,0 +1,85 @@
+title: Suspicious Child Process Spawned by Exchange IIS Worker Process (w3wp.exe)
+id: ""
+status: draft
+description: Detects suspicious command and scripting interpreter execution from the Microsoft Exchange IIS worker process (w3wp.exe), consistent with exploitation of a Microsoft Exchange zero-day and post-exploitation web shell or remote code execution activity.
+references:
+  - https://thehackernews.com/2026/12/new-microsoft-exchange-zero-day-cve.html
+  - https://thehackernews.com/2026/05/on-prem-microsoft-exchange-server-cve.html
+  - https://thehackernews.com/2026/12/weekly-recap-exchange-0-day-iphone.html
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\w3wp.exe'
+  selection_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cscript.exe'
+      - '\wscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\whoami.exe'
+      - '\nltest.exe'
+      - '\quser.exe'
+      - '\tasklist.exe'
+      - '\schtasks.exe'
+      - '\wmic.exe'
+  selection_cmdline:
+    CommandLine|contains:
+      - 'powershell'
+      - 'pwsh'
+      - 'cmd.exe'
+      - 'certutil'
+      - 'bitsadmin'
+      - 'Invoke-WebRequest'
+      - 'DownloadString'
+      - 'FromBase64String'
+      - 'IEX'
+      - '-enc'
+      - '-encodedcommand'
+      - 'http://'
+      - 'https://'
+      - 'aspnet_client'
+      - 'C:\inetpub\wwwroot\aspnet_client'
+      - 'C:\Program Files\Microsoft\Exchange Server'
+      - 'New-Object Net.WebClient'
+      - 'System.Reflection.Assembly'
+  filter_maintenance:
+    User|contains:
+      - 'SYSTEM'
+      - 'LOCAL SERVICE'
+      - 'NETWORK SERVICE'
+    Image|endswith:
+      - '\cscript.exe'
+      - '\wscript.exe'
+    CommandLine|contains:
+      - '\Program Files\Microsoft\Exchange Server\V15\bin'
+      - 'ExchangeInstallPath'
+  condition: selection_parent and (selection_child or selection_cmdline) and not filter_maintenance
+falsepositives:
+  - Legitimate Exchange application pool custom code or administrative scripts invoking command shells.
+  - Exchange servicing, diagnostic, or backup tasks spawning PowerShell or WMI from w3wp.exe.
+  - Security scanners or monitoring agents that inject into IIS worker processes.
+  - Tune by excluding known service accounts, signed binaries, maintenance windows, and approved command lines.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.persistence
+  - attack.t1505.003
+  - attack.command_and_control
+  - attack.t1105
