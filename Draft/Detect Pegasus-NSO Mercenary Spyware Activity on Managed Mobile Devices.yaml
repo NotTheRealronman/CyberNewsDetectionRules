@@ -1,0 +1,148 @@
+title: Detect Pegasus/NSO Mercenary Spyware Activity on Managed Mobile Devices
+id: ""
+status: draft
+description: >
+  Detects behavior consistent with Pegasus/NSO Group mercenary spyware targeting
+  managed mobile devices, including WhatsApp zero-click exploit-related audit events,
+  jailbreak/root artifacts, suspicious mobile management profiles, spyware keywords
+  in MDM/EDR audit logs, and Apple threat notification or mercenary-spyware references.
+references:
+  - "https://thehackernews.com/2026/12/polands-pm-says-nso-group-had-full.html"
+  - "https://thehackernews.com/2026/06/meta-blocks-nso-groups-new-whatsapp.html"
+  - "https://x.com/donaldtusk/status/2128009165666758884"
+  - "https://thehackernews.com/2024/11/nso-group-exploited-whatsapp-to-install.html"
+  - "https://www.gov.pl/web/prokuratura-krajowa/informacja-o-stanie-postepowan-dotyczacych-stosowania-systemu-pegasus"
+  - "https://notesfrompoland.com/2024/04/16/almost-600-people-targeted-with-pegasus-spyware-under-former-polish-government/"
+  - "https://www.theguardian.com/world/2024/apr/01/poland-launches-inquiry-into-previous-governments-spyware-use"
+  - "https://www.gov.pl/web/prokuratura-krajowa/zarzut-abw-skw"
+  - "https://x.com/MaciejMatexj/status/2026665174145380774"
+  - "https://www.gov.pl/web/prokuratura-krajowa/pegasus-opinia"
+  - "https://notesfrompoland.com/2026/10/12/israeli-producer-had-access-to-data-harvested-by-poland-using-pegasus-spyware-say-prosecutors/"
+  - "https://thehackernews.com/2026/08/apple-warns-users-in-110-countries-they.html"
+  - "https://thehackernews.com/2026/09/pegasus-zero-click-spyware-exploit.html"
+  - "https://x.com/craiu/status/2116125797618467097"
+  - "https://www.bsi.bund.de/DE/Themen/Unternehmen-und-Organisationen/Informationen-und-Empfehlungen/Empfehlungen-nach-Angriffszielen/Buero/Apple_Mercenary-Spyware/apple_mercenary-spyware_node.html"
+  - "https://storage.courtlistener.com/recap/gov.uscourts.cand.350613/gov.uscourts.cand.350613.884.0.pdf"
+  - "https://thehackernews.com/2024/09/apple-drops-spyware-case-against-nso.html"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: '2026-05-07'
+logsource:
+  category: application
+  product: mobile
+  service: mdm_audit
+detection:
+  selection_spyware_keywords:
+    message|contains:
+      - 'Pegasus'
+      - 'NSO Group'
+      - 'NSO'
+      - 'Chrysaor'
+      - 'Predator'
+      - 'Graphite'
+      - 'Reign'
+      - 'mercenary spyware'
+      - 'zero-click'
+      - 'WhatsApp exploit'
+      - 'Apple Threat Notification'
+      - 'state-sponsored'
+  selection_ios_jailbreak_process:
+    process.name|contains:
+      - 'unc0ver'
+      - 'checkra1n'
+      - 'palera1n'
+      - 'dopamine'
+      - 'trollstore'
+      - 'frida-server'
+      - 'cycript'
+      - 'Cydia'
+      - 'Sileo'
+  selection_ios_jailbreak_file:
+    file.path|contains:
+      - '/private/var/jb'
+      - '/var/jb'
+      - '/Library/MobileSubstrate'
+      - '/usr/lib/libsubstrate.dylib'
+      - '/usr/sbin/frida-server'
+      - '/Applications/Cydia.app'
+      - '/Applications/Sileo.app'
+      - '/Applications/TrollStore.app'
+  selection_android_jailbreak_process:
+    process.name|contains:
+      - 'magisk'
+      - 'supersu'
+      - 'busybox'
+      - 'frida-server'
+      - 'xposed'
+      - 'lsposed'
+      - 'zygisk'
+      - 'shamiko'
+  selection_android_jailbreak_file:
+    file.path|contains:
+      - '/data/local/tmp/frida-server'
+      - '/system/xbin/su'
+      - '/system/bin/su'
+      - '/sbin/su'
+      - '/system/app/Superuser.apk'
+      - '/data/adb/magisk'
+      - '/data/adb/modules'
+  selection_suspicious_process_command:
+    process.command_line|contains:
+      - 'frida'
+      - 'cycript'
+      - 'objection'
+      - 'jailbreak'
+      - 'rootless'
+      - 'substrate'
+      - 'libhooker'
+      - 'magisk'
+      - 'zygisk'
+  selection_profile_install:
+    event.action|contains:
+      - 'profile_installed'
+      - 'configuration_profile_installed'
+      - 'installProfile'
+      - 'mdm_enrolled'
+    profile.name|contains:
+      - 'Pegasus'
+      - 'NSO'
+      - 'mercenary'
+      - 'spyware'
+      - 'MDM'
+      - 'management'
+  selection_whatsapp_exploit:
+    message|contains:
+      - 'WhatsApp exploit'
+      - 'WhatsApp zero-click'
+      - 'com.whatsapp exploit'
+      - 'com.whatsapp zero-click'
+      - 'WhatsApp Pegasus'
+      - 'WhatsApp NSO'
+      - 'message_received crash'
+      - 'call_received memory_corruption'
+  condition: 1 of selection_*
+falsepositives:
+  - 'Legitimate MDM or configuration profile enrollment and management activity.'
+  - 'Developer, security research, or penetration-testing devices intentionally jailbroken/rooted.'
+  - 'Approved mobile security tools that use instrumentation frameworks such as Frida or objection.'
+  - 'Normal WhatsApp messages or calls that coincidentally contain spyware-related keywords.'
+  - 'Apple threat notifications or security advisories forwarded into ticketing or audit logs.'
+  - 'Recommend excluding known device groups, approved MDM servers, authorized testing hardware, and approved mobile security tooling after validation.'
+level: critical
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1203
+  - attack.privilege_escalation
+  - attack.t1404
+  - attack.collection
+  - attack.t1417
+  - attack.t1429
+  - attack.t1430
+  - attack.t1409
+  - attack.command_and_control
+  - attack.t1071
+  - attack.t1105
+  - attack.t1474
+  - attack.t1476
