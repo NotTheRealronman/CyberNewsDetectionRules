@@ -1,0 +1,93 @@
+title: Suspicious Child Process Spawned by Apache Submarine or Apache HTTP Server
+id: ""
+status: draft
+description: >
+  Detects suspicious child processes spawned by Apache Submarine server processes
+  or Apache HTTP Server (httpd/apache2) processes. This behavior is consistent
+  with exploitation of public-facing Apache components, including the critical
+  Apache Submarine vulnerability with no planned patch and Apache HTTP Server
+  mod_http2 CVE-2026-119618 race-condition RCE, where an attacker gains
+  unauthenticated command execution and spawns shells, interpreters, or ingress
+  tooling.
+references:
+  - "https://thehackernews.com/2026/12/apache-warns-of-critical-98-rated.html"
+  - "https://lists.apache.org/thread/y4n0wx1lt849s9nrq6ylc4vf5hn38dgq"
+  - "https://attic.apache.org/projects/submarine.html"
+  - "https://thehackernews.com/2026/11/critical-apache-http2-flaw-could-let.html"
+  - "https://orca.security/resources/research/cve-2026-119618-critical-apache-http-2-race-condition-enables-unauthenticated-remote-code-execution/"
+  - "https://www.sysdig.com/blog/httpd-cve-2026-119618-detecting-heap-corruption-and-rce-in-apache-http-server-mod-http2"
+  - "https://thehackernews.com/2026/11/cisa-warns-of-4-exploited-flaws-linked.html"
+  - "https://thehackernews.com/2026/11/hackers-exploit-critical-vmware-cisco.html"
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: linux
+  service: auditd
+detection:
+  selection_httpd_parent:
+    ParentImage|endswith:
+      - "/httpd"
+      - "/apache2"
+      - "/httpd.worker"
+      - "/httpd.event"
+  selection_submarine_parent:
+    ParentCommandLine|contains:
+      - "submarine"
+      - "Submarine"
+      - "submarine-server"
+  selection_suspicious_child:
+    Image|endswith:
+      - "/sh"
+      - "/bash"
+      - "/dash"
+      - "/zsh"
+      - "/ksh"
+      - "/python"
+      - "/python3"
+      - "/perl"
+      - "/ruby"
+      - "/nc"
+      - "/ncat"
+      - "/socat"
+      - "/curl"
+      - "/wget"
+      - "/powershell"
+      - "/cmd.exe"
+  selection_suspicious_cmd:
+    CommandLine|contains:
+      - "bash -i"
+      - "sh -i"
+      - "/dev/tcp/"
+      - "nc -e"
+      - "ncat -e"
+      - "socat"
+      - "python -c"
+      - "python3 -c"
+      - "perl -e"
+      - "ruby -e"
+      - "curl http"
+      - "curl https"
+      - "wget http"
+      - "wget https"
+      - "chmod +x"
+      - "base64 -d"
+      - "base64 --decode"
+      - "powershell -enc"
+      - "powershell -e"
+      - "cmd.exe /c"
+      - "IEX"
+      - "Invoke-WebRequest"
+  condition: (selection_httpd_parent or selection_submarine_parent) and (selection_suspicious_child or selection_suspicious_cmd)
+falsepositives:
+  - Legitimate Apache Submarine ML job submissions that invoke Python, shell, curl, or wget from the service account.
+  - Approved administrative scripts, monitoring plugins, health checks, package updates, or backup jobs executed by the Apache/Submarine service account.
+  - Custom Apache modules or CGI scripts that intentionally spawn interpreters or command-line utilities.
+  - Whitelist known parent process command lines, service accounts, scripts, and maintenance windows before deployment.
+level: critical
+tags:
+  - attack.t1190
+  - attack.t1059.004
+  - attack.t1059.006
+  - attack.t1105
+  - cve.2026.119618
