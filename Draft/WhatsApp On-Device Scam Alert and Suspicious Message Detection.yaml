@@ -1,0 +1,89 @@
+title: WhatsApp On-Device Scam Alert and Suspicious Message Detection
+id: ''
+status: draft
+description: Detects WhatsApp message and Scam Alert events indicative of on-device scam detection flags or investment/phishing scam patterns such as urgency, financial requests, KYC/OTP verification, suspicious links, and impersonation. The rule targets application/message logs exported from WhatsApp Business API or MDM/EDR telemetry for WhatsApp and should not rely on content inspection of end-to-end encrypted consumer chats.
+references:
+  - 'https://thehackernews.com/2026/12/whatsapp-rolls-out-on-device-scam.html'
+  - 'https://blog.whatsapp.com/scam-alert-your-new-scam-spotting-sidekick'
+  - 'https://thehackernews.com/2026/08/threatsday-ghostjacking-ai-attacks.html#on-device-scam-detection'
+  - 'https://thehackernews.com/2026/12/whatsapp-to-force-iphone-users-to.html'
+  - 'https://about.fb.com/news/2026/12/whatsapp-launches-scam-alert-strengthens-collaboration-with-sebi-to-drive-awareness-on-investment-scams-in-india/'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ''
+date: 2026/05/07
+logsource:
+  category: application
+  product: whatsapp
+  service: message
+detection:
+  selection_event:
+    event_source: 'whatsapp'
+    event_type:
+      - 'message'
+      - 'message_received'
+      - 'message_sent'
+      - 'scam_alert'
+  selection_scam_alert:
+    action|contains:
+      - 'scam_alert'
+      - 'flagged_as_scam'
+      - 'suspicious_message'
+      - 'scam_detected'
+  selection_financial_terms:
+    message_text|contains:
+      - 'payment'
+      - 'bank'
+      - 'account'
+      - 'KYC'
+      - 'OTP'
+      - 'one-time password'
+      - 'investment'
+      - 'guaranteed return'
+      - 'SEBI'
+      - 'stock tip'
+      - 'IPO'
+      - 'crypto'
+      - 'USDT'
+      - 'wire transfer'
+      - 'lottery'
+      - 'prize'
+      - 'reward'
+      - 'bonus'
+  selection_urgency_terms:
+    message_text|contains:
+      - 'urgent'
+      - 'immediately'
+      - 'act now'
+      - 'limited time'
+      - 'account blocked'
+      - 'verify now'
+      - 'click this link'
+      - 'last chance'
+      - 'final notice'
+  selection_link_terms:
+    message_text|contains:
+      - 'http://'
+      - 'https://'
+      - 'bit.ly'
+      - 'tinyurl'
+      - 'wa.me'
+  condition: selection_event and (selection_scam_alert or (selection_financial_terms and selection_urgency_terms) or (selection_link_terms and selection_urgency_terms))
+falsepositives:
+  - Legitimate promotional or marketing messages from verified WhatsApp Business accounts
+  - Security notifications from banks or service providers containing KYC, OTP, payment, or account verification terms
+  - News, customer support, or personal conversations discussing finance, investment, or links
+  - Users discussing scam awareness or forwarding scam alert messages
+  - Automated WhatsApp system notifications and verified business broadcasts
+  - Recommend excluding known verified business phone numbers, allow-listed domains, and confirmed support accounts
+level: medium
+tags:
+  - attack.initial_access
+  - attack.t1566
+  - attack.t1566.002
+  - attack.execution
+  - attack.t1204
+  - attack.t1204.001
+  - attack.defense_evasion
+  - attack.t1656
+  - attack.credential_access
+  - attack.t1598
