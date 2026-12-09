@@ -1,0 +1,55 @@
+title: Suspicious HashiCorp CI Bot Activity - Potential Supply Chain Compromise
+id: ""
+status: draft
+description: Detects suspicious actions by HashiCorp CI bot or related automation accounts that may indicate compromise of CI systems, such as unauthorized release creation, modification of release pipelines, or addition of deploy keys, as observed in the HashiCorp CI attack. The rule focuses on GitHub audit logs for actions involving Terraform, Vault, GPG keys, and dependency lock files.
+references:
+  - https://thehackernews.com/2026/12/hashicorp-urges-users-to-pause.html
+  - https://www.stepsecurity.io/blog/hashicorp-ci-bot-compromise-timeline
+  - https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk
+  - https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844
+  - https://developer.hashicorp.com/terraform/language/files/dependency-lock
+  - https://discuss.hashicorp.com/t/hcsec-2021-12-codecov-security-event-and-hashicorp-gpg-key-exposure/23512
+author: ""
+date: 2026-06-22
+logsource:
+  product: github
+  service: audit
+detection:
+  selection_actor:
+    actor:
+      - "hashicorp-ci-bot"
+      - "hc-ci-bot"
+      - "hashicorp-release-bot"
+      - "terraform-release-bot"
+      - "vault-release-bot"
+  selection_action:
+    action:
+      - "release.create"
+      - "release.edit"
+      - "repo.add_deploy_key"
+      - "repo.add_member"
+      - "workflow.update"
+      - "repo.edit"
+      - "org.add_member"
+      - "protected_branch.policy_override"
+  keywords:
+    - "terraform"
+    - "vault"
+    - "gpg"
+    - "release key"
+    - "dependency lock"
+    - ".terraform.lock.hcl"
+    - "hashicorp"
+  condition: selection_actor and (selection_action or keywords)
+falsepositives:
+  - Legitimate automated releases and upgrades by CI bots during scheduled maintenance windows.
+  - Authorized changes to release pipelines or dependency lock files by HashiCorp engineers.
+  - Exclude known maintenance windows and verify with IT team for whitelisting of expected bot actions.
+level: high
+tags:
+  - attack.supply_chain
+  - attack.t1195
+  - attack.t1078
+  - attack.t1552
+  - attack.t1059
+  - attack.t1105
