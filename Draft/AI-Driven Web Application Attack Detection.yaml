@@ -1,0 +1,95 @@
+title: AI-Driven Web Application Attack Detection
+id: ""
+status: draft
+description: Detects AI-driven web application attacks targeting public-facing applications, including automated scanning, SQL injection, XSS, command injection, path traversal, and exploitation of PaperCut NG/MF (CVE-2023-27350). The rule identifies suspicious user agents combined with malicious URI patterns in web server access logs.
+references:
+  - https://thehackernews.com/2026/12/5-ai-attacks-of-2026-what-to-test-on.html
+  - https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
+  - https://www.acronis.com/en/tru/posts/bossai-inside-the-ai-attack-mesh-that-targeted-taiwans-emergency-services/
+  - https://www.reflectiz.com/offensive-free-trial/?utm_source=thehackernews&utm_medium=sponsored_article&utm_campaign=top5_ai_attacks_2026&utm_content=mid_box
+  - https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
+  - https://www.reflectiz.com/blog/artex-web-application-attacks/?utm_source=thehackernews&utm_medium=sponsored_article&utm_campaign=top5_ai_attacks_2026&utm_content=artex
+  - https://www.koreatimes.co.kr/business/banking-finance/20261001/shinhan-bank-hit-by-data-breach-affecting-25000-customers
+  - https://www.reflectiz.com/blog/ai-attackers-salesforce-portals/?utm_source=thehackernews&utm_medium=sponsored_article&utm_campaign=top5_ai_attacks_2026&utm_content=salesforce
+  - https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold
+  - https://www.greynoise.io/blog/ai-orchestrated-campaign-against-papercut-ng-mf
+author: ""
+date: 2026-12-01
+logsource:
+  category: webserver
+  product: apache
+  service: access
+detection:
+  selection_useragent:
+    cs-useragent|contains:
+      - 'sqlmap'
+      - 'Nikto'
+      - 'Nmap'
+      - 'masscan'
+      - 'zgrab'
+      - 'python-requests'
+      - 'curl'
+      - 'wget'
+      - 'Go-http-client'
+      - 'Java'
+      - 'libwww-perl'
+      - 'python-urllib'
+      - 'Scrapy'
+      - 'HeadlessChrome'
+      - 'PhantomJS'
+      - 'Ruby'
+      - 'PycURL'
+      - 'okhttp'
+      - 'axios'
+      - 'node-fetch'
+  selection_uri:
+    cs-uri-stem|contains:
+      - '/admin'
+      - '/login'
+      - '/wp-admin'
+      - '/phpmyadmin'
+      - '/cgi-bin'
+      - '/shell'
+      - '/etc/passwd'
+      - '../'
+      - '..\\'
+      - '/../../'
+      - '/app?service=page/SetupCompleted'
+      - '/app?service=page/SetupCompleted&'
+  selection_sqli:
+    cs-uri-query|contains:
+      - 'union select'
+      - 'or 1=1'
+      - 'sleep('
+      - 'benchmark('
+      - 'waitfor delay'
+      - 'select @@version'
+      - 'information_schema'
+  selection_xss:
+    cs-uri-query|contains:
+      - '<script>'
+      - 'alert(1)'
+      - 'onerror='
+      - 'javascript:'
+  selection_cmdi:
+    cs-uri-query|contains:
+      - ';id'
+      - '|id'
+      - '$(id)'
+      - '`id`'
+      - ';cat /etc/passwd'
+      - '|cat /etc/passwd'
+  condition: selection_useragent and (selection_uri or selection_sqli or selection_xss or selection_cmdi)
+falsepositives:
+  - Legitimate security scanners and monitoring tools (e.g., vulnerability scanners, authorized penetration testing).
+  - Headless browsers used for legitimate purposes such as SEO monitoring, automated testing, or accessibility checks.
+  - Applications or APIs that legitimately use command-line tools (e.g., curl, wget) for health checks or integrations.
+  - Recommend excluding known internal scanner IPs and specific user agents used by authorized tools. Baseline normal web traffic and tune the rule accordingly.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.t1595
+  - attack.t1110
+  - attack.t1059
+  - attack.t1505.001
