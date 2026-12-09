@@ -1,0 +1,48 @@
+title: Potential Cobalt Strike Beacon Named Pipe Creation
+id: ""
+status: draft
+description: >-
+  Detects creation of default or common Cobalt Strike beacon named pipes on Windows endpoints.
+  This may indicate unauthorized use of the Cobalt Strike framework, including activity related to
+  the reported AI-driven cyberattack that led Fortra to revoke current Cobalt Strike license keys.
+references:
+  - "https://thehackernews.com/2026/12/fortra-revokes-all-current-cobalt.html"
+  - "https://status.fortra.com/incidents/563daeea-043f-4ecb-9a16-f1dd19c77974"
+  - "https://download.cobaltstrike.com/download"
+  - "https://www.cobaltstrike.com/blog/cobalt-strike-4131-and-license-reissuance"
+  - "https://thehackernews.com/2026/10/chinese-hackers-use-ai-powered-artex-to.html"
+  - "https://thehackernews.com/2026/12/ai-assisted-hacker-breaches-apereo-cas.html"
+  - "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/"
+  - "https://viz.greynoise.io/articles/7a036a66-1af0-48b3-a05a-2ede309b5006"
+author: ""
+date: 2026-05-07
+logsource:
+  category: pipe_created
+  product: windows
+  service: sysmon
+detection:
+  selection:
+    EventID:
+      - 17
+      - 18
+    PipeName|contains:
+      - '\msagent_'
+      - '\status_'
+      - '\MSSE-'
+      - '\postex_'
+      - '\postex_ssh_'
+      - '\win_svc_'
+      - 'Winsock2\CatalogChangeListener_'
+  condition: selection
+falsepositives:
+  - Legitimate authorized Cobalt Strike red team or adversary simulation activity.
+  - Other legitimate software that creates named pipes matching these patterns.
+  - Recommended to whitelist known authorized red team infrastructure and correlate with user context, parent process, network beaconing, and change management approval.
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1071.001
+  - attack.t1055
+  - attack.t1105
+  - attack.t1568
+  - attack.t1027
