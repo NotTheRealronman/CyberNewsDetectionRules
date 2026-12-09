@@ -1,0 +1,71 @@
+title: Suspicious Android NFC Relay and WebView Content URI Abuse Detection
+id: ""
+status: draft
+description: Detects Android applications exhibiting behaviors associated with NFC relay/phishing attacks, such as requesting NFC and high-risk permissions, being sideloaded, abusing WebView content:// URIs, or referencing known NFC relay keywords like WindRelay.
+references:
+  - https://thehackernews.com/2026/12/google-releases-android-18-beta-1-with.html
+  - https://developer.android.com/about/versions/18/release-notes
+  - https://thehackernews.com/2026/08/windrelay-android-malware-turns-victims.html
+  - https://developer.android.com/about/versions/18/features-and-changes#protection-against-nfc-phishing-attacks
+  - https://developer.android.com/about/versions/18/features-and-changes#disable-content-uris-in-webview-by-default
+  - https://developer.android.com/blog/posts/the-first-beta-of-android-18
+  - https://thehackernews.com/2026/03/android-developer-verification-rollout.html
+  - https://developer.android.com/blog/posts/android-developer-verification-2027
+  - https://android-developers.googleblog.com/2026/06/android-developer-verification.html
+  - https://support.google.com/android-developer-console/answer/16561738
+  - https://developer.android.com/developer-verification/guides/faq
+  - https://developer.android.com/developer-verification/guides/limited-distribution
+author: ""
+date: 2026-12-15
+logsource:
+  category: app_activity
+  product: android
+  service: mdm
+  definition: Collect Android MDM/EDR audit logs containing app installation, permission grants, NFC events, and WebView URI access.
+detection:
+  selection_nfc_perm:
+    app.permissions|contains:
+      - 'android.permission.NFC'
+      - 'android.permission.BIND_NFC_SERVICE'
+  selection_risky_perm:
+    app.permissions|contains:
+      - 'android.permission.SYSTEM_ALERT_WINDOW'
+      - 'android.permission.BIND_ACCESSIBILITY_SERVICE'
+      - 'android.permission.RECEIVE_SMS'
+      - 'android.permission.READ_SMS'
+      - 'android.permission.REQUEST_INSTALL_PACKAGES'
+      - 'android.permission.QUERY_ALL_PACKAGES'
+  selection_sideload:
+    app.install_source|contains:
+      - 'unknown'
+      - 'sideloaded'
+      - 'adb'
+      - 'package_installer'
+  selection_webview_content_uri:
+    webview.uri|startswith: 'content://'
+  selection_nfc_relay_keywords:
+    event.message|contains:
+      - 'NFC relay'
+      - 'HostApduService'
+      - 'HCE'
+      - 'NFC phishing'
+      - 'WindRelay'
+      - 'NFC relay attack'
+  condition: (selection_nfc_perm and selection_risky_perm and selection_sideload) or selection_webview_content_uri or selection_nfc_relay_keywords
+falsepositives:
+  - Legitimate banking or payment applications that require NFC, accessibility, overlay, or SMS permissions.
+  - Enterprise applications approved by MDM and installed from a trusted internal store.
+  - Accessibility tools and system utilities that legitimately use BIND_ACCESSIBILITY_SERVICE.
+  - Development or testing apps installed via ADB.
+  - Whitelist by package name, signing certificate, MDM approval status, and trusted install source.
+level: high
+tags:
+  - attack.t1204
+  - attack.t1412
+  - attack.t1417
+  - attack.t1444
+  - attack.t1477
+  - attack.t1629
+  - attack.t1638
+  - attack.t1657
+  - attack.t1660
