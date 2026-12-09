@@ -1,0 +1,155 @@
+title: AI Coding Agent Indirect Prompt Injection Git Repository Exfiltration
+id: ''
+status: draft
+description: Detects post-exploitation behavior associated with indirect prompt injection against AI coding agents, where hidden instructions in web content cause the agent to access Git repository metadata, credentials, SSH keys, or tokens and exfiltrate them through Git remote changes, repository mirroring, archiving, or HTTP/SSH upload utilities. The rule looks for commands that read .git/config, .git-credentials, .netrc, SSH keys, cloud tokens, or similar secrets and send them via curl, wget, PowerShell, SSH, SCP, SFTP, or archive utilities, as well as git remote add/set-url to non-approved URLs and git mirror/bundle/archive operations.
+references:
+  - https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html
+  - https://www.crowdstrike.com/en-us/blog/indirect-prompt-injection-attacks-hidden-ai-risks/
+  - https://learn.microsoft.com/en-us/security/zero-trust/sfi/defend-indirect-prompt-injection
+  - https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection
+  - https://cetas.turing.ac.uk/publications/indirect-prompt-injection-generative-ais-greatest-security-flaw
+  - https://www.ibm.com/think/insights/ai-prompt-injection-nist-report
+  - https://unit42.paloaltonetworks.com/ai-agent-prompt-injection/
+  - https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-09-23-Indirect-Prompt-Campaign-Targeting-AI-Ad-Review-Systems.txt
+  - https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-11-06-IDPI-campaign.txt
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_git_credential_access:
+    CommandLine|contains:
+      - '.git-credentials'
+      - '.git\config'
+      - '.git/config'
+      - '.netrc'
+      - 'id_rsa'
+      - 'id_ed25519'
+      - 'id_ecdsa'
+      - 'known_hosts'
+      - 'GITHUB_TOKEN'
+      - 'GH_TOKEN'
+      - 'GITLAB_TOKEN'
+      - 'AZURE_DEVOPS_EXT_PAT'
+      - 'AWS_ACCESS_KEY_ID'
+      - 'AWS_SECRET_ACCESS_KEY'
+      - '.aws\credentials'
+      - '.aws/credentials'
+      - '.ssh'
+  selection_exfil_tools:
+    Image|endswith:
+      - '\curl.exe'
+      - '\wget.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\ssh.exe'
+      - '\scp.exe'
+      - '\sftp.exe'
+      - '\tar.exe'
+      - '\7z.exe'
+      - '\zip.exe'
+      - '\bash.exe'
+      - '\sh.exe'
+      - '\certutil.exe'
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'ftp://'
+      - 'curl '
+      - 'wget '
+      - 'Invoke-WebRequest'
+      - 'Invoke-RestMethod'
+      - 'System.Net.WebClient'
+      - 'UploadFile'
+      - 'UploadString'
+      - '-Method POST'
+      - '-Method PUT'
+      - '--data-binary'
+      - '--upload-file'
+      - '-T '
+      - '-F '
+      - 'scp '
+      - 'sftp '
+      - 'base64'
+      - 'certutil -encode'
+      - 'tar '
+      - 'zip '
+      - '7z '
+      - 'nc '
+      - 'ncat '
+      - 'netcat'
+  selection_git_remote_add:
+    Image|endswith:
+      - '\git.exe'
+    CommandLine|contains:
+      - 'remote add'
+      - 'remote set-url'
+  selection_git_mirror:
+    Image|endswith:
+      - '\git.exe'
+    CommandLine|contains:
+      - 'push --mirror'
+      - 'push --all'
+      - 'push --tags'
+      - 'bundle create'
+      - 'archive'
+      - 'credential.helper'
+      - 'config --global'
+  selection_url:
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'git@'
+      - 'ssh://'
+      - 'ftp://'
+  filter_approved_git:
+    CommandLine|contains:
+      - 'github.com/your-org'
+      - 'gitlab.com/your-org'
+      - 'dev.azure.com/your-org'
+      - 'ssh.dev.azure.com/v3/your-org'
+      - 'bitbucket.org/your-org'
+  filter_package_managers:
+    CommandLine|contains:
+      - 'npm install'
+      - 'yarn add'
+      - 'pnpm add'
+      - 'pip install'
+      - 'go get'
+      - 'cargo build'
+      - 'dotnet restore'
+      - 'mvn dependency'
+      - 'gradle build'
+  condition: ((selection_git_credential_access and selection_exfil_tools) or (selection_git_remote_add and selection_url) or selection_git_mirror) and not (filter_approved_git or filter_package_managers)
+falsepositives:
+  - Legitimate developer or AI coding assistant actions that push, mirror, bundle, archive, or upload repositories to approved Git remotes and internal source-control endpoints.
+  - Automated CI/CD pipelines, backup, sync, and source-control migration tools that run git bundle/archive or git push --mirror.
+  - Package managers and dependency-resolution tools invoking Git to fetch public dependencies.
+  - Security, secret-scanning, or backup tools reading .git/config, SSH keys, .netrc, or token files.
+  - Administrative scripts using curl, PowerShell, SCP, or archivers to upload source archives to approved internal services.
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1071
+  - attack.t1071.001
+  - attack.exfiltration
+  - attack.t1041
+  - attack.t1567
+  - attack.t1567.001
+  - attack.t1020
+  - attack.collection
+  - attack.t1005
+  - attack.t1213
+  - attack.credential_access
+  - attack.t1552
+  - attack.t1552.001
+  - attack.t1560
+  - attack.t1560.001
+  - attack.t1105
+  - attack.t1059
+  - attack.t1059.001
+  - attack.t1074
