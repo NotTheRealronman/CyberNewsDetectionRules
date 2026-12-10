@@ -1,0 +1,67 @@
+title: Potential glibc Setuid Output Charset Privilege Escalation via Environment Variables
+id: ""
+status: draft
+description: >
+  Detects local privilege escalation attempts targeting glibc vulnerabilities on Ubuntu and Debian,
+  including CVE-2026-136270 (glibc output charset setuid format string) and related glibc setuid
+  flaws. The rule looks for execution of setuid binaries or iconv/gconv-related processes with
+  suspicious glibc environment variables such as GCONV_PATH, GLIBC_TUNABLES, CHARSET, LOCPATH,
+  LD_PRELOAD, LD_LIBRARY_PATH, or LD_AUDIT, or with gconv module paths in world-writable
+  directories such as /tmp, /var/tmp, or /dev/shm.
+references:
+  - https://thehackernews.com/2026/12/26-year-old-glibc-flaw-could-let-local.html
+  - https://www.openwall.com/lists/oss-security/2026/12/08/8
+  - https://ubuntu.com/security/notices/USN-9730-1
+  - https://security-tracker.debian.org/tracker/source-package/glibc
+  - https://corgea.com/research/cve-2026-136270-glibc-output-charset-setuid-format-string-december-2026
+  - https://thehackernews.com/2023/10/looney-tunables-new-linux-flaw-enables.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: linux
+  service: auditd
+detection:
+  selection_glibc_env:
+    CommandLine|contains:
+      - 'GCONV_PATH='
+      - 'GLIBC_TUNABLES='
+      - 'LOCPATH='
+      - 'CHARSET='
+      - 'ICONV_PATH='
+      - 'LD_PRELOAD='
+      - 'LD_LIBRARY_PATH='
+      - 'LD_AUDIT='
+  selection_suid_binary:
+    Image|endswith:
+      - '/su'
+      - '/sudo'
+      - '/pkexec'
+      - '/passwd'
+      - '/mount'
+      - '/umount'
+      - '/chsh'
+      - '/chfn'
+      - '/newgrp'
+      - '/gpasswd'
+      - '/iconv'
+  selection_suspicious_path:
+    CommandLine|contains:
+      - '/tmp/'
+      - '/var/tmp/'
+      - '/dev/shm/'
+      - 'gconv-modules'
+      - 'gconv-modules.cache'
+  condition: selection_glibc_env and (selection_suid_binary or selection_suspicious_path)
+falsepositives:
+  - Legitimate administrative use of GLIBC_TUNABLES for performance tuning or application compatibility.
+  - Legitimate troubleshooting or package management using LD_PRELOAD, LD_LIBRARY_PATH, or LD_AUDIT.
+  - Container runtimes, build systems, or deployment tools that set glibc-related environment variables for known binaries.
+  - Whitelist known parent processes, service accounts, administrative users, approved directories, and signed/package-managed setuid binaries after validation.
+level: high
+tags:
+  - attack.t1068
+  - attack.t1548.001
+  - attack.t1574.006
+  - cve.2026.136270
