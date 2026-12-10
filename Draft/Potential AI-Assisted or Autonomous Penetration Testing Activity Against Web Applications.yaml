@@ -1,0 +1,90 @@
+title: Potential AI-Assisted or Autonomous Penetration Testing Activity Against Web Applications
+id: ''
+status: draft
+description: Detects potential AI-assisted or autonomous penetration testing activity against public-facing web applications and APIs by matching known penetration testing scanner user agents, AI-pentest keywords, and sensitive path or HTTP method probing patterns. This rule is related to predictions of increased AI-driven penetration testing automation and should be tuned to authorized security testing windows and scanner allowlists.
+references:
+  - 'https://thehackernews.com/2026/12/the-top-5-predictions-for-ai.html'
+  - 'https://www.breachlock.com/resources/blog/what-is-penetration-testing/'
+  - 'https://www.breachlock.com/resources/blog/what-is-autonomous-penetration-testing/'
+  - 'https://www.breachlock.com/about/contact/'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ''
+date: 2026/05/07
+logsource:
+  category: webserver
+  product: generic
+  service: access
+detection:
+  selection_scanner_ua:
+    cs-user-agent|contains:
+      - 'AI-Pentest'
+      - 'Autonomous-Pentest'
+      - 'PentestGPT'
+      - 'AutoPentest'
+      - 'LLM-Pentest'
+      - 'BreachLock'
+      - 'XBOW'
+      - 'NodeZero'
+      - 'Pentera'
+      - 'Nuclei'
+      - 'sqlmap'
+      - 'Nikto'
+      - 'OWASP ZAP'
+      - 'Burp Suite'
+      - 'Acunetix'
+      - 'Invicti'
+      - 'Netsparker'
+      - 'AppScan'
+      - 'OpenVAS'
+      - 'Nessus'
+  selection_ai_query:
+    cs-uri-query|contains:
+      - 'ai-pentest'
+      - 'autonomous-pentest'
+      - 'pentestgpt'
+      - 'llm-pentest'
+      - 'autopentest'
+      - 'nuclei'
+      - 'sqlmap'
+      - 'nikto'
+  selection_sensitive_paths:
+    cs-uri-stem|contains:
+      - '/.env'
+      - '/.git/'
+      - '/wp-admin/'
+      - '/phpmyadmin/'
+      - '/actuator/'
+      - '/swagger'
+      - '/api/v1/'
+      - '/graphql'
+      - '/admin'
+      - '/login'
+      - '/server-status'
+      - '/.well-known/'
+      - '/cgi-bin/'
+      - '/console'
+      - '/debug'
+      - '/trace'
+      - '/heapdump'
+      - '/env'
+      - '/config'
+  selection_methods:
+    cs-method:
+      - 'OPTIONS'
+      - 'TRACE'
+      - 'PUT'
+      - 'DELETE'
+      - 'PATCH'
+  condition: selection_scanner_ua or selection_ai_query or (selection_sensitive_paths and selection_methods)
+falsepositives:
+  - Authorized vulnerability scans or penetration tests performed by security teams.
+  - Authorized AI-assisted autonomous penetration testing engagements.
+  - Internal security scanners, monitoring tools, and web crawlers.
+  - Development or QA testing against non-production web applications.
+  - To reduce false positives, confirm authorized testing windows, allowlist approved scanner source IPs, and review user-agent exceptions with the IT or security team.
+level: medium
+tags:
+  - attack.t1595
+  - attack.t1595.002
+  - attack.t1046
+  - attack.t1190
