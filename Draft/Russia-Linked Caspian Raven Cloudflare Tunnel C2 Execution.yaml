@@ -1,0 +1,47 @@
+title: Russia-Linked Caspian Raven Cloudflare Tunnel C2 Execution
+id: ""
+status: draft
+description: Detects execution of cloudflared.exe with tunnel, token, URL, service-install, access, or ingress arguments on Windows endpoints, consistent with abuse of Cloudflare Tunnels for command-and-control and persistence observed in Russia-linked Caspian Raven and related UAC-0063 espionage activity.
+references:
+  - https://thehackernews.com/2026/12/russia-linked-caspian-raven-hackers.html
+  - https://research.checkpoint.com/2026/caspian-raven-targets-energy-and-defense-across-the-caucasus/
+  - https://thehackernews.com/2023/08/hackers-abusing-cloudflare-tunnels-for.html
+  - https://thehackernews.com/2025/01/uac-0063-expands-cyber-attacks-to.html
+  - https://thehackernews.com/2025/05/russia-linked-hackers-target-tajikistan.html
+author: ""
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_image:
+    Image|endswith:
+      - '\cloudflared.exe'
+      - '\cloudflared-windows-amd64.exe'
+  selection_tunnel_args:
+    CommandLine|contains:
+      - 'tunnel run'
+      - ' tunnel '
+      - '--token'
+      - '--url'
+      - 'service install'
+      - ' access '
+      - ' ingress '
+  condition: selection_image and selection_tunnel_args
+falsepositives:
+  - Legitimate Cloudflare Tunnel deployment, administration, or troubleshooting by IT/DevOps teams.
+  - Approved endpoint management or software deployment tools installing or invoking cloudflared.
+  - Whitelist known administrative hosts, service accounts, signed cloudflared paths, and approved tunnel tokens/configurations; investigate cloudflared launched from user-writable directories or by Office/script hosts.
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1071.001
+  - attack.t1090
+  - attack.t1572
+  - attack.t1102
+  - attack.persistence
+  - attack.t1543.003
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1204.002
