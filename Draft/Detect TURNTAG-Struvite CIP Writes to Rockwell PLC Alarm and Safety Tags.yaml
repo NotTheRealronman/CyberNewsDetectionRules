@@ -1,0 +1,59 @@
+title: Detect TURNTAG/Struvite CIP Writes to Rockwell PLC Alarm and Safety Tags
+id: ''
+status: draft
+description: Detects TURNTAG/Struvite-related CIP Write Tag operations against internet-exposed Rockwell PLCs on EtherNet/IP ports 44818/2222, particularly writes to alarm or safety-related controller tags or traffic containing TURNTAG/Struvite strings.
+references:
+  - https://thehackernews.com/2026/12/new-turntag-malware-alters-alarm-and.html
+  - https://www.dragos.com/blog/turntag-ics-malware-struvite
+  - https://www.dragos.com/threat/struvite
+  - https://thehackernews.com/2026/12/iran-linked-hackers-escalate-campaign.html
+  - https://www.fbi.gov/investigate/cyber/alerts/2026/malicious-cyber-actors-targeting-water-and-wastewater-sector-internet--facing-programmable-logic-controllers-causing-operational-disruptions
+  - https://thehackernews.com/2026/07/threatsday-android-spyware-plc-attacks.html#iran-linked-actors-target-plcs
+  - https://thehackernews.com/2026/08/weekly-recap-rogue-ai-models-88m.html#:~:text=Coordinated%20Attacks%20Target%2030%2B%20Minnesota%20Water%20Systems
+  - https://thehackernews.com/2026/08/over-4400-rockwell-plcs-exposed-online.html
+  - https://www.forescout.com/blog/ot-security-analysis-exposed-devices-attacked-in-us-water-systems/
+  - https://control.com/technical-articles/understanding-plc-tags-controller-scope-vs-program-scope/
+  - https://www.odva.org/technology-standards/distinct-cip-services/cip-security/
+  - https://thehackernews.com/2024/07/new-ics-malware-frostygoop-targeting.html
+  - https://hub.dragos.com/hubfs/Reports/Dragos_SB_Intel_Fuxnet_ICSMalware.pdf?hsLang=en
+  - https://thehackernews.com/2024/05/microsoft-warns-of-surge-in-cyber.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: '2026-05-07'
+logsource:
+  category: network
+  product: rockwell
+  service: cip
+detection:
+  selection_port:
+    dst_port:
+      - 44818
+      - 2222
+  selection_cip_write:
+    cip_service:
+      - '0x4C'
+      - '0x4E'
+      - 'Write Tag'
+      - 'Write Tag Fragmented'
+  selection_tag_keywords:
+    tag_name|contains:
+      - 'alarm'
+      - 'safety'
+  selection_ioc:
+    keywords:
+      - 'TURNTAG'
+      - 'Struvite'
+  condition: selection_port and selection_cip_write and (selection_tag_keywords or selection_ioc)
+falsepositives:
+  - Authorized engineering workstation changes to PLC alarm or safety parameters
+  - Planned maintenance or commissioning activity by OT engineering teams
+  - Vendor remote support performing approved CIP Write Tag operations
+  - PLC program updates or testing that legitimately write alarm/safety tags
+  - Recommend whitelisting known engineering workstation IPs, approved change windows, and authorized tag write baselines
+level: critical
+tags:
+  - attack.ics.t0836
+  - attack.ics.t0855
+  - attack.ics.t0878
+  - attack.ics.t0880
+  - attack.ics.t0883
