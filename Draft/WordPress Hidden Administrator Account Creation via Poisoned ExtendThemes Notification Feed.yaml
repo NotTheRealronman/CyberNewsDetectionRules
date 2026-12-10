@@ -1,0 +1,93 @@
+title: WordPress Hidden Administrator Account Creation via Poisoned ExtendThemes Notification Feed
+id: ""
+status: draft
+description: Detects suspicious creation or elevation of WordPress administrator accounts following compromise of ExtendThemes, Kubio, or Colibri plugin and theme notification feeds. The rule looks for administrator role assignment combined with ExtendThemes-related request paths, suspicious user agents, or non-admin account creation endpoints.
+references:
+  - "https://thehackernews.com/2026/12/hackers-poison-wordpress-plugin.html"
+  - "https://www.wordfence.com/blog/2026/12/extendthemes-supply-chain-compromise/"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026-05-07
+logsource:
+  category: application
+  product: wordpress
+  service: audit
+detection:
+  selection_admin_event:
+    event.action:
+      - user_created
+      - user_registered
+      - create_user
+      - add_user
+      - set_user_role
+      - role_changed
+      - profile_update
+    user.role: administrator
+  selection_suspicious_login:
+    user.name|contains:
+      - admin
+      - support
+      - system
+      - service
+      - backup
+      - temp
+      - test
+      - demo
+      - wp_
+      - wp-
+      - wordpress
+      - webmaster
+      - sysadmin
+      - itadmin
+      - root
+  selection_extendthemes_path:
+    url.path|contains:
+      - extendthemes
+      - kubio
+      - colibri
+  selection_admin_request:
+    http.request.method: POST
+    url.path|endswith:
+      - /wp-admin/admin-ajax.php
+      - /wp-admin/user-new.php
+      - /wp-login.php
+    url.query|contains:
+      - action=createuser
+      - action=adduser
+      - action=create_user
+      - action=register
+      - role=administrator
+  selection_suspicious_ua:
+    user_agent.original|contains:
+      - curl
+      - python-requests
+      - wget
+      - Go-http-client
+      - libwww-perl
+      - WordPress/
+      - PHP
+  filter_known_admin:
+    source.ip|cidr:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+    user_agent.original|contains:
+      - Mozilla/5.0
+  condition: selection_admin_event and not filter_known_admin and (selection_suspicious_login or selection_extendthemes_path or selection_admin_request or selection_suspicious_ua)
+falsepositives:
+  - Legitimate administrators creating accounts from known management networks
+  - Plugin or theme installers that create service accounts during normal operation
+  - Automated WordPress maintenance, migration, or provisioning jobs
+  - Expected administrator role changes performed by trusted user-management plugins
+  - Whitelist known administrative source IP ranges, approved user agents, expected service account names, and legitimate user-management workflows
+level: high
+tags:
+  - attack.initial_access
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.supply_chain_compromise
+  - attack.t1195.002
+  - attack.create_account
+  - attack.t1136
+  - attack.valid_accounts
+  - attack.t1078
