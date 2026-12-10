@@ -1,0 +1,76 @@
+title: Potential gVisor Container Sandbox Escape via Chained Vulnerabilities
+id: ''
+status: draft
+description: Detects suspicious host-level process execution indicative of exploitation of gVisor container sandbox escape vulnerabilities, including attempts to abuse procfs, cgroups, namespace manipulation, ptrace, or spawn shells/utilities from runsc or containerd-shim-runsc-v1.
+references:
+  - "https://thehackernews.com/2026/12/researchers-chain-four-gvisor-flaws-to.html"
+  - "https://xint.io/blog/4-vulnerabilities-that-enabled-a-gvisor-escape"
+  - "https://github.com/gvisor/gvisor/releases"
+  - "https://github.com/gvisor/gvisor/pull/15597"
+  - "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/sandbox-pods"
+  - "https://docs.cloud.google.com/run/docs/configuring/execution-environments"
+  - "https://github.com/advisories/ghsa-3chr-j932-q9pc"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ''
+date: '2026-05-07'
+logsource:
+  category: process_creation
+  product: linux
+  service: auditd
+detection:
+  selection_runsc_parent:
+    ParentImage|endswith:
+      - 'runsc'
+      - 'runsc-sandbox'
+      - 'runsc-gofer'
+      - 'containerd-shim-runsc-v1'
+  selection_escape_cmd:
+    CommandLine|contains:
+      - '/proc/self/root'
+      - '/proc/1/root'
+      - '/proc/self/mem'
+      - '/proc/self/fd'
+      - '/sys/fs/cgroup'
+      - 'release_agent'
+      - 'pivot_root'
+      - 'nsenter'
+      - 'unshare'
+      - 'setns'
+      - 'capsh'
+      - 'CAP_SYS_ADMIN'
+      - 'ptrace'
+      - 'TIOCSTI'
+      - '/dev/kvm'
+      - 'mknod'
+      - 'chroot'
+      - 'mount'
+      - 'overlayfs'
+      - 'userfaultfd'
+      - 'authorized_keys'
+      - '/etc/shadow'
+  selection_shell:
+    Image|endswith:
+      - '/sh'
+      - '/bash'
+      - '/dash'
+      - '/zsh'
+      - '/python'
+      - '/python3'
+      - '/perl'
+      - '/nc'
+      - '/ncat'
+      - '/socat'
+  condition: selection_runsc_parent and (selection_escape_cmd or selection_shell)
+falsepositives:
+  - Legitimate container runtime debugging or maintenance invoking shells from runsc/containerd-shim-runsc-v1.
+  - Authorized security testing, container escape assessments, or penetration testing.
+  - Administrative troubleshooting that uses namespace, cgroup, mount, or procfs utilities during approved maintenance windows.
+level: critical
+tags:
+  - attack.privilege_escalation
+  - attack.execution
+  - attack.defense_evasion
+  - attack.t1611
+  - attack.t1068
+  - attack.t1548
+  - attack.t1059.004
