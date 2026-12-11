@@ -1,0 +1,56 @@
+title: Suspicious Kernel Driver Load from User-Writable Path for Antivirus Killing
+id: ""
+status: draft
+description: Detects loading of a kernel-mode driver from user-writable or temporary directories and known vulnerable driver names associated with BYOVD attacks used to terminate antivirus or EDR processes, as described in the Antivirus-Killing Driver story from the ThreatsDay roundup.
+references:
+  - https://thehackernews.com/2026/12/threatsday-nvidia-zero-click-rce-linux.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-09
+logsource:
+  category: driver_load
+  product: windows
+  service: sysmon
+detection:
+  selection_driver_load:
+    EventID: 6
+  selection_path:
+    ImageLoaded|contains:
+      - '\Users\'
+      - '\AppData\'
+      - '\ProgramData\'
+      - '\Windows\Temp\'
+      - '\Temp\'
+      - '\Public\'
+  selection_signed:
+    Signed: false
+  selection_signature_status:
+    SignatureStatus:
+      - 'Unavailable'
+      - 'Expired'
+      - 'Invalid'
+  selection_known_byovd:
+    ImageLoaded|endswith:
+      - '\gdrv.sys'
+      - '\rtcore64.sys'
+      - '\msio64.sys'
+      - '\msio32.sys'
+      - '\winring0.sys'
+      - '\winring0x64.sys'
+      - '\iqvw64e.sys'
+      - '\gmer64.sys'
+      - '\aswArPot.sys'
+  condition: selection_driver_load and (selection_path or selection_signed or selection_signature_status or selection_known_byovd)
+falsepositives:
+  - Legitimate driver installation or updates executed from temporary or user-writable directories by authorized administrators or software deployment tools.
+  - Signed OEM hardware utility drivers or anti-cheat drivers using listed known vulnerable driver filenames.
+  - Security products and EDR agents that load signed kernel drivers from non-standard paths.
+  - Whitelist by validated driver hash, signer, and approved path after confirmation with the IT or security team.
+level: high
+tags:
+  - attack.defense_evasion
+  - attack.t1562.001
+  - attack.privilege_escalation
+  - attack.t1068
+  - attack.persistence
+  - attack.t1543.003
