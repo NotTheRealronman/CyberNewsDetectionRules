@@ -1,0 +1,111 @@
+title: Suspicious Abuse of Trusted Windows Endpoint Utilities for Tool Transfer and Execution
+id: ""
+status: draft
+description: Detects command-line abuse of trusted Windows utilities (LOLBins) to download, decode, or execute payloads, create persistence, or proxy execution from user-writable paths. This aligns with endpoint toolkit activity where attackers use native or trusted binaries to blend in.
+references:
+  - 'https://thehackernews.com/2026/12/the-hackers-toolkit-is-already-on-your.html'
+  - 'https://thehacker.news/abusing-trusted-tools'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_lolbin:
+    Image|endswith:
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\wmic.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\schtasks.exe'
+      - '\sc.exe'
+      - '\cscript.exe'
+      - '\wscript.exe'
+      - '\msbuild.exe'
+      - '\installutil.exe'
+      - '\cmstp.exe'
+      - '\msiexec.exe'
+      - '\curl.exe'
+  selection_suspicious_cli:
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - ' -urlcache'
+      - ' -split'
+      - ' /transfer'
+      - ' /download'
+      - ' -encodedcommand'
+      - ' -enc '
+      - ' frombase64string'
+      - ' -decode'
+      - ' /decode'
+      - ' javascript:'
+      - ' vbscript:'
+      - ' scrobj.dll'
+      - ' /i:http'
+      - ' invoke-webrequest'
+      - ' iwr '
+      - ' downloadstring'
+      - ' downloadfile'
+      - ' start-bitstransfer'
+      - ' new-object system.net.webclient'
+      - ' process call create'
+      - ' /create'
+      - ' binpath='
+      - ' -nop'
+      - ' -noprofile'
+      - ' -w hidden'
+      - ' -windowstyle hidden'
+      - ' -exec bypass'
+      - ' -executionpolicy bypass'
+      - ' -command'
+  selection_user_writable_execution:
+    Image|contains:
+      - '\AppData\'
+      - '\Temp\'
+      - '\ProgramData\'
+      - '\Users\Public\'
+  selection_office_spawn:
+    ParentImage|endswith:
+      - '\winword.exe'
+      - '\excel.exe'
+      - '\powerpnt.exe'
+      - '\outlook.exe'
+      - '\onenote.exe'
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+  condition: (selection_lolbin and selection_suspicious_cli) or (selection_lolbin and selection_user_writable_execution) or selection_office_spawn
+falsepositives:
+  - Legitimate IT administration and software deployment using PowerShell, certutil, bitsadmin, wmic, schtasks, sc, msiexec, or other native Windows utilities.
+  - Authorized scripts that download from internal repositories or use encoded commands.
+  - Helpdesk or automation activity creating scheduled tasks, services, or WMI process creation from user-writable paths.
+  - Office macros or add-ins that intentionally launch command shells for approved business workflows.
+level: high
+tags:
+  - attack.execution
+  - attack.defense_evasion
+  - attack.t1059
+  - attack.t1105
+  - attack.t1218
+  - attack.t1218.005
+  - attack.t1218.010
+  - attack.t1218.011
+  - attack.t1047
+  - attack.t1053.005
+  - attack.t1543.003
+  - attack.t1027
+  - attack.t1140
+  - attack.t1071
