@@ -1,0 +1,87 @@
+title: Windows ClickFix Fake CAPTCHA Abuse of OpenCode AI Coding Agent
+id: ""
+status: draft
+description: Detects Windows process creation consistent with ClickFix/fake CAPTCHA lures that instruct victims to paste commands into Run/PowerShell, leading to download and execution of the OpenCode AI coding agent or related RAT/downloader infrastructure such as wln.ink. The rule focuses on explorer.exe or shell parents spawning PowerShell/cmd/node/opencode with suspicious download, encoded, hidden, or OpenCode-related command-line indicators.
+references:
+  - 'https://thehackernews.com/2026/12/hackers-turn-opencode-ai-coding-agent.html'
+  - 'https://thehackernews.com/2026/11/romulus-clickfix-attacks-deliver-rat.html'
+  - 'https://www.microsoft.com/en-us/security/blog/2026/12/08/clickfix-campaign-targets-crypto-users-with-ai-coding-agent/'
+  - 'https://opencode.ai/docs/'
+  - 'https://www.virustotal.com/gui/domain/wln.ink/detection'
+author: ""
+date: '2026-12-09'
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_wln:
+    CommandLine|contains:
+      - 'wln.ink'
+  selection_opencode:
+    CommandLine|contains:
+      - 'opencode'
+      - 'opencode-ai'
+  selection_suspicious:
+    CommandLine|contains:
+      - 'Invoke-WebRequest'
+      - 'Invoke-RestMethod'
+      - 'DownloadString'
+      - 'Start-BitsTransfer'
+      - 'bitsadmin'
+      - 'certutil -urlcache'
+      - 'certutil -decode'
+      - 'mshta'
+      - 'curl '
+      - 'irm '
+      - 'iex '
+      - 'IEX('
+      - '-EncodedCommand'
+      - '-WindowStyle Hidden'
+      - '-w hidden'
+      - '-ExecutionPolicy Bypass'
+      - '-NoProfile'
+      - 'FromBase64String'
+  selection_shell:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\opencode.exe'
+      - '\node.exe'
+  selection_parent:
+    ParentImage|endswith:
+      - '\explorer.exe'
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+  filter_legit_dev:
+    ParentImage|endswith:
+      - '\WindowsTerminal.exe'
+      - '\Code.exe'
+      - '\idea64.exe'
+      - '\devenv.exe'
+      - '\terminal.exe'
+    Image|endswith:
+      - '\opencode.exe'
+      - '\node.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains:
+      - 'opencode'
+  condition: selection_wln or (selection_parent and selection_shell and selection_opencode and selection_suspicious and not filter_legit_dev)
+falsepositives:
+  - Legitimate developer use of OpenCode CLI, npm/npx installs, or AI coding-agent setup by IT or development teams.
+  - Administrative PowerShell or cmd.exe scripts that download approved tools using Invoke-WebRequest, bitsadmin, or certutil.
+  - Software installers or update mechanisms that use hidden PowerShell windows or encoded commands.
+  - Tune by excluding approved users, parent processes, hashes, and command lines; block or alert on wln.ink at DNS/proxy and validate any OpenCode execution against authorized software inventory.
+level: high
+tags:
+  - attack.initial_access
+  - attack.execution
+  - attack.t1204.002
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1105
+  - attack.t1071.001
+  - attack.t1218.005
