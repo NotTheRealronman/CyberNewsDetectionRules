@@ -1,0 +1,87 @@
+title: Potential Pentera Apps AI Agent Web Application Attack Activity
+id:
+status: draft
+description: Detects web access log patterns consistent with automated Pentera Apps AI-driven application attack simulation, including Pentera-specific user agents, reconnaissance probes, API discovery, and common exploitation payloads against public-facing web applications.
+references:
+  - 'https://thehackernews.com/2026/12/inside-pentera-apps-how-ai-agent.html'
+  - 'https://pentera.io/resources/webinars/pentera-apps-live-event-on-demand/'
+  - 'https://go.pentera.io/pentera-apps'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author:
+date: 2026-05-07
+logsource:
+  category: webserver
+  product: generic
+  service: access
+detection:
+  selection_pentera_ua:
+    c-user-agent|contains:
+      - 'Pentera'
+      - 'Pentera Apps'
+      - 'PenteraAI'
+      - 'Pentera Labs'
+      - 'PTX'
+      - 'ptx-framework'
+      - 'pentera.io'
+  selection_attack_payload:
+    - c-uri|contains:
+        - '../'
+        - '..%2f'
+        - 'union select'
+        - 'or 1=1'
+        - '${jndi:'
+        - '/etc/passwd'
+        - 'cmd.exe'
+        - 'powershell'
+        - 'wget '
+        - 'curl '
+        - '<script'
+    - c-uri-query|contains:
+        - '../'
+        - '..%2f'
+        - 'union select'
+        - 'or 1=1'
+        - '${jndi:'
+        - '/etc/passwd'
+        - 'cmd.exe'
+        - 'powershell'
+        - 'wget '
+        - 'curl '
+        - '<script'
+  selection_api_probe:
+    c-uri|contains:
+      - '/api/'
+      - '/swagger'
+      - '/openapi'
+      - '/graphql'
+      - '/actuator'
+      - '/.env'
+      - '/config'
+      - '/admin'
+      - '/wp-admin'
+      - '/phpmyadmin'
+  selection_suspicious_status:
+    sc-status:
+      - 401
+      - 403
+      - 404
+      - 500
+  condition: selection_pentera_ua or selection_attack_payload or (selection_api_probe and selection_suspicious_status)
+falsepositives:
+  - Authorized Pentera security validation, penetration testing, or red team exercises
+  - Vulnerability scanners and application security testing tools
+  - Web application fuzzing during development or QA
+  - WAF/IPS validation traffic
+  - Tuning advice: allowlist authorized Pentera source IPs, nodes, and user agents; correlate with scheduled security testing windows; review application-specific API paths and payload lists before production deployment
+level: medium
+tags:
+  - attack.discovery
+  - attack.t1595
+  - attack.t1595.002
+  - attack.t1046
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059.001
+  - attack.credential_access
+  - attack.t1110
