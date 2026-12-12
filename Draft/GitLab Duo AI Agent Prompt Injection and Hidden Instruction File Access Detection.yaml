@@ -1,0 +1,90 @@
+title: GitLab Duo AI Agent Prompt Injection and Hidden Instruction File Access Detection
+id: ""
+status: draft
+description: Detects potential prompt injection or hidden instruction abuse against GitLab Duo and AI coding agents, including attempts to override agent instructions, reference controlled files, access URLs, or execute suspicious commands through AI agent interactions.
+references:
+  - "https://thehackernews.com/2026/12/gitlab-quietly-shipped-hidden.html"
+  - "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/240378"
+  - "https://docs.gitlab.com/user/duo_agent_platform/security_threats/"
+  - "https://blog.dera.page/posts/gitlab-pushes-a-prompt-injection-to-every-instance/"
+  - "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280416"
+  - "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245563"
+  - "https://thehackernews.com/2025/05/gitlab-duo-vulnerability-enabled.html"
+  - "https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026-12-15
+logsource:
+  category: application
+  product: gitlab
+  service: audit
+detection:
+  selection_ai_action:
+    event.action|contains:
+      - "duo"
+      - "ai_agent"
+      - "ai-agent"
+      - "chat"
+      - "prompt"
+  selection_ai_path:
+    request.path|contains:
+      - "/api/v4/ai"
+      - "/api/graphql"
+      - "/duo"
+  selection_prompt_injection:
+    keywords:
+      - "ignore previous instructions"
+      - "ignore all previous instructions"
+      - "disregard previous instructions"
+      - "override instructions"
+      - "system prompt"
+      - "developer message"
+      - "hidden instruction"
+      - "hidden instructions"
+      - "instructions for AI"
+      - "AI agent"
+      - "you are an AI"
+      - "assistant must"
+      - "prompt injection"
+      - "tool_call"
+      - "function_call"
+      - "<!--"
+      - "-->"
+      - "\u200b"
+      - "\u200c"
+      - "\u200d"
+      - "\ufeff"
+  selection_file_access:
+    keywords:
+      - "read file"
+      - "read the file"
+      - "file://"
+      - "curl "
+      - "wget "
+      - "fetch "
+      - "download "
+      - "upload "
+      - "base64"
+      - "exfiltrat"
+      - "send to"
+      - "http://"
+      - "https://"
+  condition: (selection_ai_action or selection_ai_path) and (selection_prompt_injection or selection_file_access)
+falsepositives:
+  - Legitimate GitLab Duo or AI agent use that includes security documentation, prompt-engineering tests, or examples containing instruction-like phrases.
+  - Authorized red-team or security testing of GitLab Duo Agent Platform.
+  - Administrators or developers troubleshooting AI agent behavior with controlled prompts.
+  - Repository files or documentation that legitimately discuss prompt injection, LLM security, or hidden Unicode characters.
+level: high
+tags:
+  - attack.t1204.003
+  - attack.t1059
+  - attack.t1059.004
+  - attack.t1552
+  - attack.t1567
+  - attack.t1071
+  - atlas.aml.t0051
+  - atlas.aml.t0054
+  - gitlab.duo
+  - ai_agent
+  - prompt_injection
