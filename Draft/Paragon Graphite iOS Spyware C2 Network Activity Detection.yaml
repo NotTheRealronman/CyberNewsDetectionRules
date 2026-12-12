@@ -1,0 +1,77 @@
+title: Paragon Graphite iOS Spyware C2 Network Activity Detection
+id: ""
+status: draft
+description: >
+  Detects network proxy or firewall activity associated with iOS spyware delivery,
+  beaconing, or command-and-control by matching Paragon, Graphite, Predator, Pegasus,
+  and Cytrox-related hostnames, URI paths, and iOS CFNetwork user agents. This rule is
+  intended to identify post-compromise activity or exploit-delivery attempts against
+  iPhone users, including zero-click iMessage exploitation and spyware persistence
+  across reboots and iOS updates.
+references:
+  - "https://thehackernews.com/2026/12/thai-opposition-leaders-iphone-hacked.html"
+  - "https://thehackernews.com/2025/06/apple-zero-click-flaw-in-messages.html"
+  - "https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/"
+  - "https://www.thestar.com.my/aseanplus/aseanplus-news/2026/11/04/thai-opposition-leader-targeted-in-spyware-attack-party"
+  - "https://whtc.com/2026/12/10/thai-opposition-leader-targeted-by-paragon-spyware-watchdog-says/"
+  - "https://thehackernews.com/2022/07/pegasus-spyware-used-to-hack-devices-of.html"
+  - "https://thehackernews.com/2025/03/six-governments-likely-use-israeli.html"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: '2026-05-07'
+logsource:
+  category: proxy
+  product: generic
+  service: network
+detection:
+  selection_host:
+    cs-host|contains:
+      - 'paragon'
+      - 'graphite'
+      - 'predator'
+      - 'pegasus'
+      - 'cytrox'
+      - 'intellexa'
+      - 'imessage'
+      - 'ios-spyware'
+      - 'mobile-spyware'
+  selection_path:
+    cs-uri-stem|contains:
+      - '/graphite'
+      - '/paragon'
+      - '/predator'
+      - '/pegasus'
+      - '/cytrox'
+      - '/imessage'
+      - '/ios'
+      - '/spyware'
+      - '/c2'
+      - '/beacon'
+  selection_ua:
+    c-useragent|contains:
+      - 'CFNetwork'
+      - 'iPhone'
+      - 'iOS'
+      - 'MobileSMS'
+      - 'imagent'
+  filter_known_good:
+    cs-host|endswith:
+      - 'paragon-software.com'
+      - 'paragon-solutions.com'
+      - 'graphite.com'
+      - 'apple.com'
+      - 'icloud.com'
+  condition: (selection_host or (selection_path and selection_ua)) and not filter_known_good
+falsepositives:
+  - Legitimate traffic to security research, threat intelligence, or vendor domains containing the selected keywords.
+  - Corporate SSL inspection or proxy logs that include iOS CFNetwork user agents for benign Apple services.
+  - Domains containing paragon, graphite, predator, pegasus, or cytrox that are unrelated to spyware.
+level: high
+tags:
+  - attack.t1203
+  - attack.t1071
+  - attack.t1071.001
+  - attack.t1027
+  - attack.t1090
+  - attack.t1546
+  - attack.t1571
