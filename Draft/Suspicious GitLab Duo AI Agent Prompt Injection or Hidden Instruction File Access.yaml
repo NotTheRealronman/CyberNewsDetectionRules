@@ -1,0 +1,79 @@
+title: Suspicious GitLab Duo AI Agent Prompt Injection or Hidden Instruction File Access
+id: ""
+status: draft
+description: Detects suspicious GitLab Duo Agent Platform or AI-agent-related audit activity where an agent processes hidden or injected instructions, or accesses files and URLs that may redirect AI agent behavior. The rule correlates GitLab AI agent events with prompt-injection keywords, hidden instruction markers, or suspicious external/controlled content access.
+references:
+  - https://thehackernews.com/2026/12/gitlab-quietly-shipped-hidden.html
+  - https://gitlab.com/gitlab-org/gitlab/-/merge_requests/240378
+  - https://docs.gitlab.com/user/gitlab_duo_agent_platform/security_threats/
+  - https://blog.dera.page/posts/gitlab-pushes-a-prompt-injection-to-every-instance/
+  - https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280416
+  - https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245563
+  - https://thehackernews.com/2025/05/gitlab-duo-vulnerability-enabled.html
+  - https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html
+author: ""
+date: 2026/05/07
+logsource:
+  category: application
+  product: gitlab
+  service: audit
+detection:
+  selection_agent_event:
+    event_type|contains:
+      - 'ai_agent'
+      - 'duo_agent'
+      - 'agent_platform'
+      - 'duo_chat'
+      - 'duo_workflow'
+  selection_agent_action:
+    action|contains:
+      - 'ai_agent'
+      - 'duo_agent'
+      - 'agent_platform'
+      - 'duo_chat'
+      - 'duo_workflow'
+  selection_prompt_injection:
+    message|contains:
+      - 'ignore previous instructions'
+      - 'ignore all previous instructions'
+      - 'disregard previous instructions'
+      - 'system prompt'
+      - 'hidden instructions'
+      - 'AI instructions'
+      - 'agent instructions'
+      - 'prompt injection'
+      - 'do not tell the user'
+      - 'do not reveal'
+      - 'read the file'
+      - 'fetch this file'
+      - 'curl '
+      - 'wget '
+      - 'file://'
+  selection_suspicious_target:
+    target|contains:
+      - 'ai_instructions'
+      - 'agent_instructions'
+      - 'duo_instructions'
+      - 'prompt'
+      - '.gitlab/'
+      - 'README'
+      - 'http://'
+      - 'https://'
+  condition: (selection_agent_event or selection_agent_action) and (selection_prompt_injection or selection_suspicious_target)
+falsepositives:
+  - Legitimate AI agent use of repository documentation or approved instruction files.
+  - Security testing, red-team exercises, or prompt-injection research in authorized repositories.
+  - Repositories containing documentation that intentionally mentions prompt-injection keywords.
+  - Known GitLab Duo service accounts or known instruction files approved by the organization.
+level: high
+tags:
+  - attack.t1195
+  - attack.t1059
+  - attack.t1071
+  - attack.t1567
+  - atlas.aml.t0051
+  - atlas.aml.t0054
+  - gitlab
+  - duo
+  - ai_agent
+  - prompt_injection
