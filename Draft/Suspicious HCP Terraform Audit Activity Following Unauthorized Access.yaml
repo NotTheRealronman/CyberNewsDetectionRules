@@ -1,0 +1,108 @@
+title: Suspicious HCP Terraform Audit Activity Following Unauthorized Access
+id: ""
+status: draft
+description: Detects high-risk HCP Terraform / Terraform Cloud audit events consistent with unauthorized access, credential abuse, token creation, service account manipulation, variable changes, workspace deletion, security configuration changes, and suspicious API client activity. The rule is intended to identify post-compromise behavior related to the HashiCorp HCP Terraform breach and compromised CI/release systems.
+references:
+  - https://thehackernews.com/2026/12/hashicorp-confirms-hcp-terraform-breach.html
+  - https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems-updated-december-11-2026/78844
+  - https://developer.hashicorp.com/terraform/cloud-docs/architectural-details/data-security
+  - https://status.hashicorp.com/incidents/01M9DS6RZCX399J3JDHHHVJ65W
+  - https://thehackernews.com/2026/12/hashicorp-urges-users-to-pause.html
+  - https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk
+  - https://www.aikido.dev/blog/hcp-terraform-unauthorized-access
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-12-12
+logsource:
+  category: application
+  product: hashicorp
+  service: terraform_cloud_audit
+detection:
+  selection_event_source:
+    event_source: 'terraform_cloud'
+  selection_audit_event:
+    event_type: 'audit_trail'
+  selection_success:
+    outcome: 'success'
+  selection_credential_actions:
+    action|contains:
+      - 'token:create'
+      - 'token:update'
+      - 'api_token:create'
+      - 'service_account:create'
+      - 'service_account:update'
+      - 'service_account:token'
+      - 'team_member:add'
+      - 'team_member:update'
+      - 'organization_member:invite'
+      - 'organization_member:role_update'
+  selection_config_actions:
+    action|contains:
+      - 'variable:create'
+      - 'variable:update'
+      - 'variable:delete'
+      - 'workspace:delete'
+      - 'workspace:update'
+      - 'policy_set:create'
+      - 'policy_set:update'
+      - 'run_task:create'
+      - 'run_task:update'
+      - 'agent_pool:create'
+      - 'agent_pool:update'
+      - 'saml:update'
+      - 'sso:update'
+      - 'audit_log:update'
+      - 'audit_log:disable'
+  selection_client_anomaly:
+    request.user_agent|contains:
+      - 'python'
+      - 'curl'
+      - 'wget'
+      - 'go-http-client'
+      - 'PostmanRuntime'
+      - 'insomnia'
+      - 'axios'
+      - 'okhttp'
+  selection_actor_anomaly:
+    actor|contains:
+      - 'ci'
+      - 'release'
+      - 'build'
+      - 'automation'
+      - 'service-account'
+      - 'terraform'
+  condition: selection_event_source and selection_audit_event and selection_success and ((selection_credential_actions or selection_config_actions) and (selection_client_anomaly or selection_actor_anomaly))
+falsepositives:
+  - Legitimate Terraform administrators or CI/CD automation creating API tokens, service accounts, teams, variables, run tasks, agent pools, or modifying workspace configuration.
+  - Authorized automation using Terraform CLI or API clients whose user-agent contains strings such as python, curl, go-http-client, axios, or okhttp.
+  - Planned security configuration changes involving SAML, SSO, audit log export, policy sets, or organization membership during maintenance windows.
+  - Whitelist known CI/CD service accounts, approved automation identities, and break-glass administrator accounts; correlate alerts with approved change records.
+level: high
+tags:
+  - attack.initial_access
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.credential_access
+  - attack.defense_evasion
+  - attack.exfiltration
+  - attack.impact
+  - attack.t1078
+  - attack.t1078.004
+  - attack.t1098
+  - attack.t1098.001
+  - attack.t1528
+  - attack.t1552
+  - attack.t1552.001
+  - attack.t1195
+  - attack.t1195.002
+  - attack.t1567
+fields:
+  - timestamp
+  - actor
+  - action
+  - resource
+  - outcome
+  - request.ip
+  - request.user_agent
+  - organization
+  - workspace
