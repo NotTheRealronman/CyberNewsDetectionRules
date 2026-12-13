@@ -1,0 +1,101 @@
+title: IIS ASP.NET Machine Key Discovery and ViewState Manipulation Attempt (NemesisIIS/ARTEX)
+id: ''
+status: draft
+description: Detects IIS access-log activity consistent with NemesisIIS exploitation and ARTEX-assisted discovery or abuse of ASP.NET machine keys, web.config files, ViewState fields, and related IIS/ASP.NET endpoints.
+references:
+  - "https://thehackernews.com/2026/12/nemesiis-hackers-use-artex-ai-to-hunt.html"
+  - "https://thehackernews.com/2026/10/chinese-hackers-use-ai-powered-artex-to.html"
+  - "https://thehackernews.com/2026/12/critical-aspnet-nemesiis-flaw-under.html"
+  - "https://thehackernews.com/2026/12/critical-aspnet-nemesiis-flaw-draws.html"
+  - "https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/"
+  - "https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys"
+  - "https://www.bitdefender.com/en-us/blog/businessinsights/nemesiis-ai-agents-join-edge-exploitation-playbook-in-four-hours"
+  - "https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity"
+  - "https://thehackernews.com/2026/12/artex-was-taken-down-but-7596-new.html"
+  - "https://thehackernews.com/2026/10/china-linked-hackers-use-artex-ai.html"
+  - "https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/"
+  - "https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet"
+  - "https://thehackernews.com/2026/12/microsoft-releases-emergency-patch-for.html"
+  - "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-105519"
+author: ''
+date: 2026-12-12
+logsource:
+  category: webserver
+  product: iis
+  service: access
+detection:
+  selection_http:
+    cs-method:
+      - GET
+      - POST
+  selection_status:
+    sc-status:
+      - 200
+      - 302
+      - 401
+      - 403
+      - 404
+      - 500
+  selection_sensitive_paths:
+    cs-uri-stem|contains:
+      - '/web.config'
+      - '/machinekey'
+      - '/machinekeys'
+      - '/aspnet_client'
+      - '/trace.axd'
+      - '/elmah.axd'
+      - '/app_offline.htm'
+      - '/bin/'
+      - '/app_data/'
+  selection_aspnet_tokens:
+    cs-uri-query|contains:
+      - '__VIEWSTATE'
+      - '__EVENTVALIDATION'
+      - 'validationkey'
+      - 'decryptionkey'
+      - 'machinekey'
+      - 'asp.net_sessionid'
+  selection_post_aspx:
+    cs-method: POST
+    cs-uri-stem|endswith: '.aspx'
+  selection_error_status:
+    sc-status:
+      - 403
+      - 404
+      - 500
+  selection_exploit_indicators:
+    cs-uri-stem|contains:
+      - '..%2f'
+      - '..%5c'
+      - '%2e%2e'
+      - '%252e%252e'
+      - 'cve-2026-105519'
+  selection_suspicious_ua:
+    cs-user-agent|contains:
+      - 'artex'
+      - 'nemesisiis'
+      - 'python-requests'
+      - 'curl/'
+      - 'go-http-client'
+      - 'masscan'
+      - 'zgrab'
+  condition: selection_http and selection_status and (selection_sensitive_paths or selection_exploit_indicators or selection_suspicious_ua or (selection_post_aspx and selection_aspnet_tokens and selection_error_status))
+falsepositives:
+  - Legitimate IIS administration, vulnerability scanners, health checks, or application debugging that access web.config, trace.axd, elmah.axd, bin, App_Data, or ASP.NET ViewState fields.
+  - Security scanners and monitoring agents using curl, Python, Go, masscan, or zgrab user agents.
+  - Normal ASP.NET form posts containing __VIEWSTATE and __EVENTVALIDATION; tune by restricting to sensitive paths, error statuses, unusual user agents, or abnormal request volume.
+  - Development and QA environments where web.config, App_Data, machine key files, or ASP.NET diagnostics are routinely accessed.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.persistence
+  - attack.credential_access
+  - attack.t1552.001
+  - attack.t1005
+  - attack.t1087
+  - attack.t1595
+  - attack.t1592
+  - attack.t1606
+  - attack.t1078
+  - attack.t1505.003
