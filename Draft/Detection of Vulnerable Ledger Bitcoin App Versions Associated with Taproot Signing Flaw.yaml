@@ -1,0 +1,44 @@
+title: Detection of Vulnerable Ledger Bitcoin App Versions Associated with Taproot Signing Flaw
+id: ""
+status: draft
+description: Detects use or installation of vulnerable Ledger Bitcoin app versions prior to 2.6.0 that are affected by a Taproot signing flaw risking private key exposure. The rule matches Ledger Live application events where the Bitcoin app is present and the reported version is below the fixed 2.6.0 release, especially during signing, app installation, app update, or app open activity.
+references:
+  - https://thehackernews.com/2026/12/ledger-urges-affected-users-to-move.html
+  - https://support.ledger.com/article/Ledger-security-update-Bitcoin-Taproot
+  - https://x.com/robertjfclarke/status/2131155113192329631
+  - https://github.com/LedgerHQ/app-bitcoin/pull/574
+  - https://github.com/LedgerHQ/app-bitcoin/blob/2.6.0/CHANGELOG.md
+  - https://cointelegraph.com/news/ledger-bitcoin-taproot-flaw-patched-november
+  - https://x.com/Ledger/status/2131354207596744812
+  - https://thehackernews.com/2026/10/ledger-finds-unauthorized-hardware.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-12-21
+logsource:
+  category: application
+  product: ledger
+  service: ledger_live
+detection:
+  selection_app:
+    app_name: "Bitcoin"
+  selection_vulnerable_version:
+    app_version|re: '^(0\.|1\.|2\.[0-5]\.)'
+  selection_activity:
+    event_type:
+      - "sign"
+      - "signing_request"
+      - "app_install"
+      - "app_update"
+      - "app_open"
+  condition: selection_app and selection_vulnerable_version and selection_activity
+falsepositives:
+  - Legitimate use of an older Ledger Bitcoin app version before the user completes the 2.6.0 or later update.
+  - Administrative rollback, testing, or lab use of older Ledger Bitcoin app versions.
+  - Stale or cached software inventory data reporting an outdated Ledger Bitcoin app version.
+  - Ledger Live telemetry or application logs that do not reliably report the current on-device app version.
+level: high
+tags:
+  - attack.credential_access
+  - attack.t1552.004
+  - attack.t1200
+  - attack.t1195
