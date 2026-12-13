@@ -1,0 +1,102 @@
+title: ShadowWraith In-Memory C# Compilation and Execution
+id: ''
+status: draft
+description: Detects Windows process creation consistent with ShadowWraith/FrostyMorph in-memory C# compilation and execution, including csc.exe or dotnet csc.dll launched from suspicious parents and PowerShell Add-Type loading dynamic C# code.
+references:
+  - https://thehackernews.com/2026/12/microsoft-details-shadowwraith-windows.html
+  - https://www.microsoft.com/en-us/security/blog/2026/12/11/shadowwraith-frostymorph-reverse-engineering-secret-blizzards-net-arsenal/
+  - https://thehackernews.com/2023/05/us-government-neutralizes-russias-most.html
+  - https://thehackernews.com/2026/05/turla-turns-kazuar-backdoor-into.html
+  - https://thehackernews.com/2026/06/google-details-turlas-new-stockstay.html
+  - https://github.com/microsoft/MIRAGE/tree/main/projects/FrostyMorph/FrostyMorphDeobfuscator
+author: ''
+date: '2026/05/07'
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_csc:
+    Image|endswith: '\csc.exe'
+  selection_csc_args:
+    CommandLine|contains:
+      - '/noconfig'
+      - '/out:'
+      - '/target:exe'
+      - '/t:exe'
+      - '/target:library'
+      - '/t:library'
+      - '/unsafe'
+  selection_csc_susp_parent:
+    ParentImage|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\wmic.exe'
+  selection_csc_temp_out:
+    CommandLine|contains:
+      - '\AppData\Local\Temp\'
+      - '\Windows\Temp\'
+      - '%TEMP%'
+  selection_ps_addtype:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains:
+      - 'Add-Type'
+  selection_ps_susp_token:
+    CommandLine|contains:
+      - 'FromBase64String'
+      - 'DownloadString'
+      - 'Invoke-WebRequest'
+      - 'Invoke-RestMethod'
+      - 'WebClient'
+      - 'MemoryStream'
+      - 'Assembly.Load'
+      - 'CompileAssemblyFromSource'
+      - 'CSharpCodeProvider'
+      - 'Reflection.Emit'
+      - '-EncodedCommand'
+      - 'IEX'
+      - 'Invoke-Expression'
+      - 'VirtualAlloc'
+      - 'CreateThread'
+      - 'DllImport'
+      - 'AmsiUtils'
+      - 'amsiInitFailed'
+  selection_dotnet:
+    Image|endswith: '\dotnet.exe'
+    CommandLine|contains:
+      - 'csc.dll'
+  selection_dotnet_compile_args:
+    CommandLine|contains:
+      - '/noconfig'
+      - '/out:'
+      - '/target:exe'
+      - '/t:exe'
+      - '/target:library'
+      - '/t:library'
+  condition: (selection_csc and selection_csc_args and selection_csc_susp_parent) or (selection_csc and selection_csc_temp_out) or (selection_ps_addtype and selection_ps_susp_token) or (selection_dotnet and selection_dotnet_compile_args and selection_csc_susp_parent)
+falsepositives:
+  - Legitimate software development and build pipelines using csc.exe, dotnet.exe, MSBuild, or Visual Studio.
+  - PowerShell modules or administrative scripts that use Add-Type for legitimate dynamic code generation.
+  - Installer or management scripts that compile temporary helper assemblies under user or Windows Temp directories.
+  - Security tooling, software packaging, and CI/CD agents that invoke C# compilation from script parents.
+  - Recommend whitelisting known build servers, signed parent processes, approved script hashes, and documented administrative PowerShell activities.
+level: high
+tags:
+  - attack.execution
+  - attack.defense_evasion
+  - attack.t1027
+  - attack.t1027.004
+  - attack.t1059
+  - attack.t1059.001
+  - attack.t1059.005
+  - attack.t1620
+  - attack.t1140
+  - attack.t1105
+  - attack.t1055
