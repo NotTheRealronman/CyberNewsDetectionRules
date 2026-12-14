@@ -1,0 +1,151 @@
+title: China-Linked StormBamboo/Evasive Panda Nepal-Tibet Flood Lure Sliver Phishing Execution
+id: ""
+status: draft
+description: Detects Windows process-creation behaviors associated with Nepal-Tibet flood-themed spear-phishing campaigns delivering Sliver C2 implants, including suspicious LOLBin execution, Sliver rundll32 export execution, lure-keyword command lines, Office/archive parent processes spawning scripting interpreters, and download/execution from user-writable paths.
+references:
+  - 'https://thehackernews.com/2026/12/china-linked-hackers-use-nepal-tibet.html'
+  - 'https://thehackernews.com/2023/01/threat-actors-turn-to-sliver-as-open.html'
+  - 'https://www.volexity.com/blog/2026/12/10/stormbamboo-exploits-a-disaster-in-nepal-for-targeted-spear-phishing/'
+  - 'https://thehackernews.com/2024/08/china-linked-hackers-compromise-isp-to.html'
+  - 'https://thehackernews.com/2025/12/china-linked-evasive-panda-ran-dns.html'
+  - 'https://vb2020.vblocalhost.com/conference/presentations/a-new-chinese-apt-evasive-panda-group-targets-india-and-hong-kong-using-a-new-variant-of-mgbot-malware/'
+  - 'https://github.com/volexity/threat-intel/blob/main/2026/2026-12-10%20StormBamboo/iocs.csv'
+  - 'https://thehackernews.com/2023/05/chinese-hacker-group-earth-longzhi.html'
+  - 'https://learn.microsoft.com/en-us/windows/security/operating-system-security/virus-and-threat-protection/microsoft-defender-smartscreen/'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_sliver_rundll32_startw:
+    Image|endswith: '\rundll32.exe'
+    CommandLine|contains: 'StartW'
+  selection_sliver_rundll32_dllreg:
+    Image|endswith: '\rundll32.exe'
+    CommandLine|contains: 'DllRegisterServer'
+  selection_sliver_binary:
+    Image|endswith:
+      - '\sliver-client.exe'
+      - '\sliver-server.exe'
+      - '\sliver.exe'
+  selection_lolbin_execution:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\mshta.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\curl.exe'
+      - '\schtasks.exe'
+      - '\reg.exe'
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - '-enc'
+      - '-EncodedCommand'
+      - 'FromBase64String'
+      - 'IEX'
+      - 'Invoke-WebRequest'
+      - 'Invoke-Expression'
+      - 'DownloadString'
+      - 'Start-BitsTransfer'
+      - 'javascript:'
+      - 'vbscript:'
+      - '-urlcache'
+      - '/transfer'
+      - '/s /u /i:'
+      - '-WindowStyle Hidden'
+      - '-NoProfile'
+      - '-ExecutionPolicy Bypass'
+      - 'certutil -decode'
+      - 'bitsadmin /transfer'
+      - 'mshta http'
+      - 'mshta https'
+  selection_lure_keywords:
+    CommandLine|contains:
+      - 'Nepal'
+      - 'Tibet'
+      - 'flood'
+      - 'Flood'
+      - 'disaster'
+      - 'relief'
+      - 'donation'
+      - 'earthquake'
+      - 'landslide'
+      - 'monsoon'
+      - 'rescue'
+      - 'emergency'
+  selection_susp_path:
+    CommandLine|contains:
+      - '\AppData\Local\Temp\'
+      - '\Windows\Temp\'
+      - '\Users\Public\'
+      - '\ProgramData\'
+      - '\Downloads\'
+      - '\Desktop\'
+      - '\Startup\'
+  selection_office_parent:
+    ParentImage|endswith:
+      - '\WINWORD.EXE'
+      - '\EXCEL.EXE'
+      - '\POWERPNT.EXE'
+      - '\OUTLOOK.EXE'
+      - '\AcroRd32.exe'
+      - '\Acrobat.exe'
+      - '\7zFM.exe'
+      - '\WinRAR.exe'
+      - '\explorer.exe'
+  selection_network_download:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\curl.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'ftp://'
+      - 'Invoke-WebRequest'
+      - 'DownloadString'
+      - 'Start-BitsTransfer'
+      - '-urlcache'
+      - '/transfer'
+      - 'mshta http'
+      - 'mshta https'
+  condition: selection_sliver_rundll32_startw or selection_sliver_rundll32_dllreg or selection_sliver_binary or (selection_lure_keywords and selection_lolbin_execution) or (selection_office_parent and selection_lolbin_execution) or (selection_network_download and selection_susp_path)
+falsepositives:
+  - Legitimate administrative PowerShell, BITS, certutil, curl, mshta, rundll32, or regsvr32 use by IT automation, software installers, patch management, or vulnerability scanners.
+  - Office documents or PDFs that spawn signed and approved scripts or installers from trusted repositories.
+  - Benign business documents or email content containing Nepal/Tibet flood, disaster, relief, donation, earthquake, landslide, monsoon, rescue, or emergency terms processed by approved automation.
+  - Authorized Sliver or red-team tooling in sanctioned penetration tests; whitelist by hash, signer, user, or host group.
+level: high
+tags:
+  - attack.t1566.001
+  - attack.t1566.002
+  - attack.t1204.002
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1218.005
+  - attack.t1218.011
+  - attack.t1105
+  - attack.t1071.001
+  - attack.t1071.004
+  - attack.t1571
+  - attack.t1090
+  - attack.t1027
+  - attack.t1036
+  - attack.t1547.001
+  - attack.t1053.005
+  - attack.t1543.003
+  - attack.t1587.001
