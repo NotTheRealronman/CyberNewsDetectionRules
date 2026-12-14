@@ -1,0 +1,92 @@
+title: Suspicious Visual Studio Code Extension Process Execution
+id: ""
+status: draft
+description: Detects suspicious process behavior spawned by Visual Studio Code or its extension host, consistent with trojanized VS Code extensions and npm supply-chain compromise (Nx Console / TanStack) leading to GitHub repository access and data exposure. The rule looks for VS Code spawning shell, scripting, or network utilities and command lines referencing compromised extension/package identifiers or download/execution patterns.
+references:
+  - https://thehackernews.com/2026/12/github-confirms-enterprise-customer.html
+  - https://thehackernews.com/2026/05/github-internal-repositories-breached.html
+  - https://blog.github.com/security/update-on-the-may-2026-github-security-incident/
+  - https://blog.github.com/security/investigating-unauthorized-access-to-githubs-internal-repositories/
+  - https://tanstack.com/blog/npm-supply-chain-compromise-postmortem
+  - https://github.com/nrwl/nx-console/security/advisories/GHSA-c9j4-9m59-847w
+  - https://content.govdelivery.com/accounts/USDHSCISA/bulletins/419668f
+  - https://www.ox.security/blog/teampcp-strikes-again-how-a-trojan-vs-code-extension-brought-down-github/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent_vscode:
+    ParentImage|endswith:
+      - '\Code.exe'
+      - '\Code - Insiders.exe'
+      - '\Code Helper.exe'
+      - '\Code Helper (Renderer).exe'
+      - '\Code Helper (Plugin).exe'
+  selection_child_high_risk:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\curl.exe'
+      - '\wget.exe'
+      - '\bash.exe'
+      - '\sh.exe'
+  selection_child_cmdline_suspicious:
+    CommandLine|contains:
+      - 'nrwl.angular-console'
+      - 'nx-console'
+      - 'tanstack'
+      - '@tanstack'
+      - '\.vscode\extensions\nrwl.angular-console'
+      - '\.vscode\extensions\*tanstack*'
+      - 'r2.cloudflarestorage.com'
+      - 'Invoke-WebRequest'
+      - 'Invoke-RestMethod'
+      - 'DownloadString'
+      - 'FromBase64String'
+      - 'IEX'
+      - 'powershell -enc'
+      - 'cmd /c'
+      - 'node -e'
+      - 'npm exec'
+      - 'npx '
+      - 'curl '
+      - 'wget '
+      - 'base64 -d'
+      - 'chmod +x'
+      - '\AppData\Local\Temp\'
+      - '\Users\Public\'
+      - '/tmp/'
+  selection_extension_install_flag:
+    Image|endswith:
+      - '\Code.exe'
+      - '\code.exe'
+    CommandLine|contains:
+      - '--install-extension'
+  selection_extension_target:
+    CommandLine|contains:
+      - 'nrwl.angular-console'
+      - 'tanstack'
+      - '@tanstack'
+  condition: (selection_parent_vscode and (selection_child_high_risk or selection_child_cmdline_suspicious)) or (selection_extension_install_flag and selection_extension_target)
+falsepositives:
+  - Legitimate VS Code extensions that invoke integrated terminals, Node.js, package managers, or download tools during normal development workflows.
+  - Developer scripts and build automation launched from VS Code using cmd, PowerShell, curl, wget, npm, npx, or node with benign URLs.
+  - Administrative installation of approved VS Code extensions; validate extension version and publisher against approved software inventory.
+level: high
+tags:
+  - attack.t1195.002
+  - attack.t1204.002
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1059.004
+  - attack.t1105
+  - attack.t1071
+  - attack.t1567
+  - attack.t1552.001
