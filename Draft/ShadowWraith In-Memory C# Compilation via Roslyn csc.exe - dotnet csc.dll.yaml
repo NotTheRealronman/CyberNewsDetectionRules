@@ -1,0 +1,93 @@
+title: ShadowWraith In-Memory C# Compilation via Roslyn csc.exe / dotnet csc.dll
+id: ""
+status: draft
+description: |
+  Detects ShadowWraith tradecraft in which a Windows backdoor compiles and loads C# assemblies
+  entirely in memory by abusing the .NET Roslyn compiler (csc.exe or dotnet.exe hosting csc.dll).
+  The technique is used by Turla-linked tooling (ShadowWraith, Kazuar, StockStay, FrostyMorph) to
+  build and execute payloads without ever writing an executable to disk, thereby evading
+  file-based scanning and leaving little forensic residue beyond process creation telemetry.
+  Detonation is characterised by compiler invocations from anomalous parents, compiler flags that
+  suppress diagnostics, and output paths pointing to user-writable or staging directories.
+references:
+  - https://thehackernews.com/2026/12/microsoft-details-shadowwraith-windows.html
+  - https://www.microsoft.com/en-us/security/blog/2026/12/11/shadowwraith-frostymorph-reverse-engineering-secret-blizzards-net-arsenal/
+  - https://thehackernews.com/2023/05/us-government-neutralizes-russias-most.html
+  - https://thehackernews.com/2026/05/turla-turns-kazuar-backdoor-into.html
+  - https://thehackernews.com/2026/06/google-details-turlas-new-stockstay.html
+  - https://github.com/microsoft/MIRAGE/tree/main/projects/FrostyMorph/FrostyMorphDeobfuscator
+author: ""
+date: 2026-12-12
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_csc_image:
+    Image|endswith:
+      - '\csc.exe'
+  selection_dotnet_csc:
+    Image|endswith:
+      - '\dotnet.exe'
+    CommandLine|contains:
+      - 'csc.dll'
+      - 'csc.exe'
+  selection_compiler_flags:
+    CommandLine|contains:
+      - '/noconfig'
+      - '/nostdlib'
+      - '/nowarn'
+      - '/t:library'
+      - '/target:library'
+      - '/unsafe'
+      - '/out:'
+  selection_writable_out:
+    CommandLine|contains:
+      - ':\Windows\Temp\'
+      - ':\Users\Public\'
+      - '\AppData\Local\Temp\'
+      - '\AppData\Roaming\'
+      - '\ProgramData\'
+      - '\$Recycle.Bin\'
+  selection_suspicious_parent:
+    ParentImage|endswith:
+      - '\winword.exe'
+      - '\excel.exe'
+      - '\powerpnt.exe'
+      - '\outlook.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\w3wp.exe'
+      - '\wmiprvse.exe'
+      - '\msbuild.exe'
+  filter_known_dev_paths:
+    CommandLine|contains:
+      - '\Microsoft Visual Studio\'
+      - '\MSBuild\'
+      - '\Common7\IDE\'
+      - '\roslyn\'
+  condition: >-
+    (selection_csc_image or selection_dotnet_csc)
+    and (selection_compiler_flags or selection_writable_out or selection_suspicious_parent)
+    and not filter_known_dev_paths
+falsepositives:
+  - Legitimate software installations and .NET developer builds invoking csc.exe or "dotnet csc.dll"
+    from Visual Studio, MSBuild or CI/CD agents (excluded via known development paths).
+  - Enterprise patch management or packaging tools that compile helper assemblies at install time.
+  - Recommend tuning by adding approved build servers, signed parent processes (msiexec.exe,
+    setup.exe), and known vendor output paths to the allowlist after validation.
+level: high
+tags:
+  - attack.execution
+  - attack.defense_evasion
+  - attack.stealth
+  - attack.t1059.001
+  - attack.t1027
+  - attack.t1140
+  - attack.t1055
+  - attack.t1218
+  - attack.t1620
