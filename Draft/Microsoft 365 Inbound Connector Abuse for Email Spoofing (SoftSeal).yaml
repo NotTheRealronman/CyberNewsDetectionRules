@@ -1,0 +1,57 @@
+title: Microsoft 365 Inbound Connector Abuse for Email Spoofing (SoftSeal)
+id: ''
+status: draft
+description: Detects suspicious Exchange Online inbound connector creation or modification that enables permissive mail flow and broad sender-domain acceptance, consistent with the SoftSeal Microsoft 365 email authentication bypass and brand spoofing activity.
+references:
+  - https://thehackernews.com/2026/12/microsoft-365-flaw-let-attackers-spoof.html
+  - https://guard.io/labs/softseal---microsoft-365-flaw-let-attackers-forge-emails-from-major-brands
+  - https://msrc.microsoft.com/update-guide/vulnerability/ADV260002
+  - https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/use-connectors-to-configure-mail-flow/inbound-connector-faq
+  - https://thehackernews.com/2024/07/proofpoint-email-routing-flaw-exploited.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: 2026-12-18
+logsource:
+  category: email
+  product: m365
+  service: exchange
+detection:
+  selection_connector_change:
+    Operation|in:
+      - 'New-InboundConnector'
+      - 'Set-InboundConnector'
+      - 'Remove-InboundConnector'
+  selection_connector_context:
+    Parameters|contains|all:
+      - 'InboundConnector'
+  selection_softseal_senderdomains_wildcard:
+    Parameters|contains:
+      - 'SenderDomains: \*'
+      - 'SenderDomains=\*'
+  selection_softseal_permissive:
+    Parameters|contains:
+      - 'RestrictDomainsToIPAddresses: False'
+      - 'RestrictDomainsToIPAddresses=False'
+      - 'RequireTLS: False'
+      - 'RequireTLS=False'
+      - 'ConnectorType: OnPremises'
+      - 'ConnectorType=OnPremises'
+  condition: selection_connector_change and selection_connector_context and (selection_softseal_senderdomains_wildcard or selection_softseal_permissive)
+fields:
+  - Operation
+  - Parameters
+  - UserId
+  - ClientIP
+  - ObjectId
+falsepositives:
+  - Legitimate hybrid mail-flow connector creation or modification by Exchange administrators.
+  - Approved third-party secure email gateway or mail routing connector changes.
+  - Migration or mail-flow troubleshooting activity with documented change tickets.
+  - Exclude known administrator accounts, approved connector names, and trusted source IPs after validation.
+level: high
+tags:
+  - attack.initial_access
+  - attack.defense_evasion
+  - attack.t1566
+  - attack.t1656
+  - attack.t1098
