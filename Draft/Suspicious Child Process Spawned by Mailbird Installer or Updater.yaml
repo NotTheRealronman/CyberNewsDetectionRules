@@ -1,0 +1,108 @@
+title: Suspicious Child Process Spawned by Mailbird Installer or Updater
+id: ""
+status: draft
+description: Detects Windows process creation where Mailbird installer, application, or updater processes spawn suspicious interpreters, binaries, temporary executables, or command lines consistent with malware bundled in official Mailbird installers or in-app updates, including encoded PowerShell, mshta/rundll32/regsvr32 abuse, certutil/bitsadmin downloads, scheduled tasks, and Run-key persistence.
+references:
+  - "https://thehackernews.com/2026/12/malware-found-in-official-mailbird.html"
+  - "https://www.getmailbird.com/mailbird-next-release-notes/"
+  - "https://nextsupport.getmailbird.com/hc/en-us/articles/45749954894359-Security-notice-Mailbird-Next-for-Windows-4-38-2"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent_name:
+    ParentImage|endswith:
+      - '\Mailbird.exe'
+      - '\MailbirdNext.exe'
+      - '\MailbirdUpdater.exe'
+      - '\MailbirdSetup.exe'
+  selection_parent_path:
+    ParentImage|contains:
+      - '\Mailbird\'
+      - '\MailbirdNext\'
+      - '\Mailbird Next\'
+      - '\MailbirdUpdater\'
+      - '\MailbirdSetup'
+  selection_child_image:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\schtasks.exe'
+      - '\wmic.exe'
+      - '\curl.exe'
+  selection_child_path:
+    Image|contains:
+      - '\Windows\Temp\'
+      - '\Users\Public\'
+      - '\ProgramData\'
+  selection_child_cmd:
+    CommandLine|contains:
+      - '-enc'
+      - '-EncodedCommand'
+      - 'EncodedCommand'
+      - 'DownloadString'
+      - 'Invoke-WebRequest'
+      - 'IEX'
+      - 'FromBase64String'
+      - 'http://'
+      - 'https://'
+      - 'schtasks'
+      - 'reg add'
+      - 'CurrentVersion\Run'
+      - 'Startup'
+      - 'mshta'
+      - 'javascript:'
+      - 'vbscript:'
+      - 'certutil -urlcache'
+      - 'bitsadmin /transfer'
+      - 'powershell -w hidden'
+      - '-windowstyle hidden'
+      - '-nop'
+      - '-exec bypass'
+      - 'ExecutionPolicy Bypass'
+      - 'rundll32'
+      - 'regsvr32'
+  selection_legit_child:
+    Image|endswith:
+      - '\Mailbird.exe'
+      - '\MailbirdNext.exe'
+      - '\MailbirdUpdater.exe'
+  condition: (selection_parent_name or selection_parent_path) and (selection_child_image or selection_child_path or selection_child_cmd) and not selection_legit_child
+fields:
+  - ParentImage
+  - Image
+  - CommandLine
+  - User
+  - CurrentDirectory
+falsepositives:
+  - Legitimate Mailbird updates that invoke approved helper binaries signed by Mailbird.
+  - Enterprise software deployment or patching tools that launch PowerShell or cmd during Mailbird installation.
+  - Admin scripts or monitoring tools using encoded PowerShell, certutil, bitsadmin, schtasks, or Run-key modifications.
+level: high
+tags:
+  - attack.execution
+  - attack.persistence
+  - attack.defense_evasion
+  - attack.command_and_control
+  - attack.t1195.002
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1204.002
+  - attack.t1218.005
+  - attack.t1218.010
+  - attack.t1218.011
+  - attack.t1547.001
+  - attack.t1053.005
+  - attack.t1105
+  - attack.t1027
