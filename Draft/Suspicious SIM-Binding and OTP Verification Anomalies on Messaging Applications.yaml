@@ -1,0 +1,44 @@
+title: Suspicious SIM-Binding and OTP Verification Anomalies on Messaging Applications
+id: 
+status: draft
+description: Detects anomalous SIM-binding and OTP verification activity on messaging applications (WhatsApp, Telegram, Signal) following India's DoT mandate requiring account-to-SIM binding from January 2027. Monitors for excessive OTP requests, repeated failed verification attempts, and registrations using virtual/VoIP number ranges that may indicate SIM-swap fraud, OTP interception, or account takeover attempts targeting the new compliance verification workflow.
+references:
+  - https://thehackernews.com/2026/12/india-orders-whatsapp-telegram-and.html
+  - https://www.dot.gov.in/static/uploads/2026/12/e65fb79e433a534949325d3e903fa38a.pdf
+  - https://thehackernews.com/2025/12/india-orders-messaging-apps-to-work.html
+author: 
+date: 2024/12/19
+logsource:
+  category: authentication
+  product: messaging_platform
+  service: registration
+detection:
+  selection_event:
+    event_type:
+      - 'sim_binding_request'
+      - 'otp_verification'
+      - 'account_registration'
+  selection_fail:
+    outcome: 'failure'
+  selection_virtual_number:
+    phone_number_type:
+      - 'virtual'
+      - 'voip'
+      - 'non_geographic'
+  timeframe: 5m
+  condition: |
+    (selection_event and selection_fail | count() by src_ip, user > 5)
+    or (selection_event and selection_virtual_number)
+falsepositives:
+  - Legitimate users retrying OTP due to SMS delivery delays or network outages
+  - QA/test environments performing bulk registration load tests
+  - Existing users legitimately re-registering during the January 2027 mandate rollout window
+  - Users traveling abroad who use roaming or temporary numbers
+  - Corporate or enterprise accounts provisioning bulk onboarding for employees
+level: medium
+tags:
+  - attack.credential_access
+  - attack.t1111
+  - attack.t1621
+  - attack.t1078
+  - attack.t1450
