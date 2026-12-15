@@ -1,0 +1,56 @@
+title: "Suspicious Vite Dev Server Process Backdoor Targeting Claude Code and Codex"
+id: ''
+status: draft
+description: "Detects exploitation of a critical Vite dev server vulnerability leading to a backdoor that targets Claude Code and Codex developer environments. The rule identifies node/vite processes referencing AI coding assistant configuration paths or spawning suspicious download/execution utilities."
+references:
+  - https://thehackernews.com/2026/12/attackers-exploit-critical-vite-bug-to.html
+  - https://www.lupovis.io/blog/vite-sw-rpc-backdoor-claude-codex-antigravity
+  - https://thehackernews.com/2026/12/hackers-exploit-critical-vite-flaw-to.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: 2026/06/11
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_vite_backdoor:
+    Image|endswith:
+      - '\node.exe'
+      - '\nodejs.exe'
+    CommandLine|contains:
+      - 'vite'
+      - 'sw-rpc'
+  selection_ai_tool_paths:
+    CommandLine|contains:
+      - '.claude'
+      - '.codex'
+      - 'claude.json'
+      - 'config.toml'
+      - 'antigravity'
+  selection_node_child:
+    ParentImage|endswith:
+      - '\node.exe'
+      - '\nodejs.exe'
+    CommandLine|contains:
+      - 'curl '
+      - 'wget '
+      - 'powershell'
+      - 'cmd /c'
+      - 'bash -c'
+      - 'python -c'
+      - 'base64'
+      - 'chmod +x'
+  condition: (selection_vite_backdoor and selection_ai_tool_paths) or selection_node_child
+falsepositives:
+  - Legitimate Vite plugins or developer scripts that reference Claude Code or Codex configuration files.
+  - Approved package manager postinstall scripts that invoke node with curl, wget, or script interpreters.
+  - Automated developer environment bootstrap scripts that modify AI coding assistant configuration paths.
+  - Whitelist by known parent process, command line, user, signed node binary, and approved project directories; review Vite plugins before deployment.
+level: high
+tags:
+  - attack.t1190
+  - attack.t1059.007
+  - attack.t1105
+  - attack.t1546
+  - attack.t1071.001
