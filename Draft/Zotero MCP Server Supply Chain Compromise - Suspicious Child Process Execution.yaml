@@ -1,0 +1,81 @@
+title: Zotero MCP Server Supply Chain Compromise - Suspicious Child Process Execution
+id: 
+status: draft
+description: >
+  Detects suspicious child process execution spawned by the compromised
+  zotero-mcp-server PyPI package (hijacked in December 2026 to deliver malware
+  for Windows and macOS). The hijacked releases leverage the MCP server runtime
+  (invoked via python, uvx, or pip) to spawn shells, download utilities, and
+  persistence tools that fetch and execute second-stage payloads.
+references:
+  - https://thehackernews.com/2026/12/official-zotero-mcp-server-release.html
+  - https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised
+  - https://socket.dev/blog/zotero-mcp-compromise
+  - https://safedep.io/blog/zotero-mcp-server-pypi-compromise
+  - https://pypi.org/project/zotero-mcp-server/#history
+  - https://github.com/54yyyu/zotero-mcp
+  - https://github.com/54yyyu/zotero-mcp/issues/955
+  - https://registry.modelcontextprotocol.io/
+author: 
+date: 2026/12/20
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\python.exe'
+      - '\python3.exe'
+      - '\python311.exe'
+      - '\python312.exe'
+      - '\python313.exe'
+      - '\uvx.exe'
+      - '\uv.exe'
+      - '\pip.exe'
+      - '\pip3.exe'
+    ParentCommandLine|contains:
+      - 'zotero_mcp'
+      - 'zotero-mcp'
+  selection_child_shell:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+  selection_child_download:
+    Image|endswith:
+      - '\curl.exe'
+      - '\wget.exe'
+      - '\bitsadmin.exe'
+      - '\certutil.exe'
+  selection_child_persistence:
+    Image|endswith:
+      - '\schtasks.exe'
+      - '\at.exe'
+  condition: selection_parent and (selection_child_shell or selection_child_download or selection_child_persistence)
+fields:
+  - Image
+  - CommandLine
+  - ParentImage
+  - ParentCommandLine
+  - User
+  - Computer
+falsepositives:
+  - Legitimate MCP server operation for known-good zotero-mcp-server versions (baseline against 0.1.4 or prior); the official server talks to the Zotero Web API directly via Python HTTPS libraries and should NOT spawn external curl/wget/powershell.
+  - Developer or build hosts where zotero-mcp is being debugged, patched, or packaged (allowlist dev machine usernames and CI runners).
+  - MCP host orchestrators (Claude Desktop, Cursor, VS Code MCP extensions) invoking zotero tool helpers with expected child processes documented in your environment baseline.
+  - Enterprise software distribution pipelines that chain pip install with system cleanup utilities; scope by parent command line to the specific rolling out job.
+  - Any child process deviation from verified zotero-mcp-server package hashes — IT should record approved image hashes and the parent command line expected in their deployment scripts to whitelist genuine activity.
+level: high
+tags:
+  - attack.t1195.002
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1105
+  - attack.t1053.005
+  - attack.t1204.002
+  - attack.supply_chain
