@@ -1,0 +1,51 @@
+title: Repeated Failed SonicWall SSL VPN Authentications from External Source
+id:
+status: draft
+description: Detects repeated failed SonicWall SSL VPN authentication attempts from external source IPs, consistent with exploitation or credential brute-force activity against SonicWall SSL VPN used by Akira ransomware affiliates for initial access.
+references:
+  - "https://thehackernews.com/2026/12/police-seize-over-300-servers-and.html"
+  - "https://operation-dystopia.com/"
+  - "https://diicot.ro/mass-media/6861-comunicat-de-presa-14-12-2026"
+  - "https://www.europol.europa.eu/media-press/newsroom/news/ransomware-group-akira-targeted-in-global-operation"
+  - "https://thehackernews.com/2025/08/akira-ransomware-exploits-sonicwall.html"
+  - "https://www.eurojust.europa.eu/news/targeted-action-against-akira-global-ransomware-threat"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author:
+date: 2026-05-07
+logsource:
+  category: firewall
+  product: sonicwall
+  service: vpn
+detection:
+  selection_vpn:
+    action|contains:
+      - 'SSL VPN'
+      - 'sslvpn'
+  selection_failed:
+    message|contains:
+      - 'login failed'
+      - 'authentication failed'
+      - 'failed login'
+      - 'invalid credentials'
+  filter_internal:
+    src_ip|cidr:
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+      - '127.0.0.0/8'
+  timeframe: 5m
+  condition: selection_vpn and selection_failed and not filter_internal | count() by src_ip > 5
+falsepositives:
+  - Legitimate remote users with expired or mistyped credentials.
+  - Vulnerability scanners or authorized penetration testing from external IPs.
+  - Shared NAT egress IPs used by multiple remote workers.
+  - Recommend whitelisting known corporate VPN egress ranges and validated service accounts after review.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.t1133
+  - attack.t1078
+  - attack.credential_access
+  - attack.t1110
+  - attack.t1021.001
