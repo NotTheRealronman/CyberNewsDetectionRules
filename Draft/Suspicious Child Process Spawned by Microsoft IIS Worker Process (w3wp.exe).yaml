@@ -1,0 +1,59 @@
+title: Suspicious Child Process Spawned by Microsoft IIS Worker Process (w3wp.exe)
+id: 
+status: draft
+description: Detects suspicious child processes such as command interpreters, scripting hosts, reconnaissance and download utilities launched by the Microsoft IIS worker process (w3wp.exe). This behavior is a primary indicator of exploitation of a public-facing IIS/ASP.NET remote code execution vulnerability (such as the December 2026 Microsoft IIS 0-day being mass-probed in the wild) and indicates subsequent webshell execution or interactive command execution on the web server.
+references:
+  - https://thehackernews.com/2026/12/recap-microsoft-iis-0-day-iphone.html
+  - https://thehackernews.com/2026/12/microsoft-releases-emergency-patch-for.html
+  - https://thehackernews.com/2026/12/hackers-begin-probing-microsoft.html
+  - https://thehackernews.com/2026/12/critical-aspnet-nemesiis-flaw-under.html
+  - https://msrc.microsoft.com/update-guide/releaseNote/2026-Dec
+author: 
+date: 2026/12/11
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith: '\w3wp.exe'
+  selection_child_image:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\curl.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\whoami.exe'
+      - '\nltest.exe'
+      - '\ipconfig.exe'
+      - '\quser.exe'
+      - '\systeminfo.exe'
+  filter_legit_inetsrv:
+    CommandLine|contains:
+      - 'C:\Windows\System32\inetsrv\appcmd.exe'
+      - 'C:\Windows\System32\inetsrv\w3wp.exe'
+  condition: selection_parent and selection_child_image and not filter_legit_inetsrv
+falsepositives:
+  - Legitimate custom ASP.NET/IIS applications that invoke configured command-line utilities (e.g., document converters, PDF generators, image thumbnailing engines, legacy COM wrappers) under the IIS application pool identity.
+  - Monitoring, backup, or health-check agents (e.g., SCOM, Nagios plugins, application performance monitoring) that legitimately spawn scripts or shells from w3wp.exe.
+  - IIS features such as Web Deploy, WebMatrix, or Application Initialization performing legitimate operations.
+  - Advice for IT teams - baseline legitimate w3wp.exe child processes per application pool and create allowlist entries scoped to the specific application pool account (IIS APPPOOL\<name>), parent/child image pair, and full command line.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.persistence
+  - attack.t1505.003
+  - attack.command_and_control
+  - attack.t1105
