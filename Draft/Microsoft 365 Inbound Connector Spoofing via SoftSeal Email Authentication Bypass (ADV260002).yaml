@@ -1,0 +1,47 @@
+title: Microsoft 365 Inbound Connector Spoofing via SoftSeal Email Authentication Bypass (ADV260002)
+id: 
+status: draft
+description: Detects suspicious email delivery through Microsoft 365 Exchange Online inbound connectors where SPF, DKIM, and DMARC authentication checks fail or are absent but the message is still successfully delivered to recipients. This behavior is consistent with the SoftSeal flaw (ADV260002) that allows attackers to forge emails from more than 100 trusted brand domains and bypass Microsoft 365 email authentication by abusing inbound connector mail flow handling. Monitoring inbound connector sourced mail that fails authentication but is still accepted provides early warning of brand impersonation and phishing campaigns.
+references:
+  - https://thehackernews.com/2026/12/microsoft-365-flaw-let-attackers-spoof.html
+  - https://guard.io/labs/softseal---microsoft-365-flaw-let-attackers-forge-emails-from-major-brands
+  - https://msrc.microsoft.com/update-guide/vulnerability/ADV260002
+  - https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/use-connectors-to-configure-mail-flow/inbound-connector-faq
+  - https://thehackernews.com/2024/07/proofpoint-email-routing-flaw-exploited.html
+author: 
+date: 2026/12/15
+logsource:
+  category: email
+  product: m365
+  service: message_trace
+detection:
+  selection_inbound_connector:
+    Directionality: 'Inbound'
+    ConnectorId|exists: true
+  selection_auth_failure:
+    - SPF: 'Fail'
+    - SPF: 'None'
+    - DKIM: 'Fail'
+    - DKIM: 'None'
+    - DMARC: 'Fail'
+    - DMARC: 'None'
+  selection_delivery:
+    Status: 'Delivered'
+  filter_known_connectors:
+    ConnectorId:
+      - 'Internal-AllowList-Connector'
+      - 'TrustedPartner-Connector'
+  condition: selection_inbound_connector and selection_auth_failure and selection_delivery and not filter_known_connectors
+falsepositives:
+  - Legitimate bulk mailers or marketing platforms routed through approved inbound connectors that intentionally omit SPF/DKIM/DMARC alignment.
+  - Third-party relay services or on-premises hybrid Exchange servers sending through an inbound connector with authentication stripped.
+  - Misconfigured sender domains where DMARC/SPF/DKIM records are missing or incorrect.
+  - Recommended to whitelist trusted ConnectorIds and validated sending domains; correlate with sender domain reputation and volume spikes; review inbound connector configuration on a regular basis.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1566
+  - attack.t1566.001
+  - attack.t1656
+  - attack.defense_evasion
+  - attack.t1557
