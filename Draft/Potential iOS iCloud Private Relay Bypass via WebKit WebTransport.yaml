@@ -1,0 +1,65 @@
+title: Potential iOS iCloud Private Relay Bypass via WebKit WebTransport
+id: ""
+status: draft
+description: >
+  Detects iOS/Safari/WebKit network activity that uses WebTransport or QUIC
+  to connect to non-Apple destinations while iCloud Private Relay is enabled.
+  Such proxy-bypass behavior can expose the device's real IP address.
+references:
+  - https://thehackernews.com/2026/12/apple-ios-273-brings-back-icloud.html
+  - https://thehackernews.com/2026/08/webkit-proxy-bypasses-can-expose-real.html
+  - https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/
+  - https://support.apple.com/en-us/149195
+  - https://support.apple.com/en-us/105120
+  - https://developer.mozilla.org/en-US/docs/Web/API/WebTransport
+  - https://x.com/mysk_co/status/2132572645149270119
+author: ""
+date: 2026-05-07
+logsource:
+  category: firewall
+  product: apple
+  service: network
+detection:
+  selection_webkit:
+    app|contains:
+      - 'WebKit'
+      - 'Safari'
+      - 'CFNetwork'
+  selection_quic_webtransport:
+    dest_port:
+      - 443
+      - 8443
+    protocol:
+      - 'udp'
+      - 'quic'
+  selection_webtransport_url:
+    url|contains:
+      - 'webtransport'
+      - '/wt'
+      - 'quic'
+  selection_private_relay:
+    app|contains:
+      - 'iCloud Private Relay'
+      - 'PrivateRelay'
+      - 'Private Relay'
+  filter_apple_destinations:
+    dest_domain|endswith:
+      - '.icloud.com'
+      - '.apple.com'
+  condition: >
+    ((selection_webkit and (selection_quic_webtransport or selection_webtransport_url)) or selection_private_relay)
+    and not filter_apple_destinations
+falsepositives:
+  - Legitimate WebTransport/QUIC traffic from Safari, WebKit apps, or Safari extensions to non-Apple CDNs and services.
+  - Apple beta/private relay infrastructure that resolves to non-.icloud.com or non-.apple.com domains.
+  - Corporate VPN/proxy or MDM configurations intentionally overriding iCloud Private Relay.
+  - Developer or test devices using WebTransport for application testing.
+  - Whitelist approved apps, domains, and Apple relay endpoints after validating with MDM/iCloud Private Relay status and device logs.
+level: medium
+tags:
+  - attack.defense_evasion
+  - attack.t1090
+  - attack.t1090.003
+  - attack.t1071.001
+  - attack.t1573.002
+  - attack.t1203
