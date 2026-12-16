@@ -1,0 +1,60 @@
+title: Akira Ransomware Recovery Inhibition and Log Clearing Activity
+id:
+status: draft
+description: Detects post-exploitation behaviors associated with Akira ransomware that are used to inhibit system recovery and clear forensic artifacts prior to encryption. Akira operators perform these actions after gaining initial access, frequently via exploitation of SonicWall SSL VPN appliances (CVE-2024-40766), stolen VPN credentials, and exposed RDP services. The group encrypts files with the .akira extension, drops akira.txt ransom notes, and exfiltrates data before encryption as part of a double-extortion model.
+references:
+  - https://thehackernews.com/2026/12/police-seize-over-300-servers-and.html
+  - https://operation-dystopia.com/
+  - https://www.halcyon.ai/threat-group/akira
+  - https://thehackernews.com/2025/08/akira-ransomware-exploits-sonicwall.html
+  - https://www.europol.europa.eu/media-press/newsroom/news/ransomware-group-akira-targeted-in-global-operation
+  - https://www.eurojust.europa.eu/news/targeted-action-against-akira-global-ransomware-threat
+  - https://www.justice.gov/opa/pr/us-and-foreign-partners-disrupt-one-worlds-largest-ransomware-networks
+author:
+date: 2026/12/15
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_vssadmin:
+    Image|endswith: '\vssadmin.exe'
+    CommandLine|contains|all:
+      - 'delete'
+      - 'shadows'
+  selection_wmic_shadow:
+    Image|endswith: '\wmic.exe'
+    CommandLine|contains|all:
+      - 'shadowcopy'
+      - 'delete'
+  selection_wbadmin:
+    Image|endswith: '\wbadmin.exe'
+    CommandLine|contains|all:
+      - 'delete'
+      - 'catalog'
+  selection_bcdedit:
+    Image|endswith: '\bcdedit.exe'
+    CommandLine|contains|all:
+      - 'recoveryenabled'
+      - 'no'
+  selection_wevtutil:
+    Image|endswith: '\wevtutil.exe'
+    CommandLine|contains:
+      - 'cl Security'
+      - 'cl System'
+      - 'cl Application'
+  condition: 1 of selection_*
+falsepositives:
+  - Legitimate backup, restore, and disaster recovery operations
+  - Authorized system maintenance scripts run by IT administrators
+  - Software deployment tools executing backup management tasks (SCCM, Intune, Ansible)
+  - IT teams should whitelist approved backup software, maintenance scripts, and administrative service accounts
+level: high
+tags:
+  - attack.impact
+  - attack.t1486
+  - attack.t1490
+  - attack.defense_evasion
+  - attack.t1070.001
+  - attack.t1562.001
+  - attack.execution
+  - attack.t1059.001
