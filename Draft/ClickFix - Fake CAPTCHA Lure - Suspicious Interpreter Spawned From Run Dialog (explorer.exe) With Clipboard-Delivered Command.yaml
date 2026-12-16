@@ -1,0 +1,119 @@
+title: ClickFix / Fake CAPTCHA Lure - Suspicious Interpreter Spawned From Run Dialog (explorer.exe) With Clipboard-Delivered Command
+id:
+status: draft
+description: |
+  Detects the execution of PowerShell, mshta, cmd, curl, certutil or other "living off the land" binaries
+  directly spawned by explorer.exe (i.e. the user opened the Windows Run dialog with Win+R and pasted a
+  command copied to the clipboard from a fake CAPTCHA / "ClickFix" / "I am not a robot" verification page).
+  This social-engineering delivery pattern ("Malicious Copy and Paste") was one of the dominant initial-access
+  vehicles tracked in ANY.RUN's 2026 telemetry, used to drop infostealers (Lumma, RedLine, Vidar, Atomic),
+  loaders such as DarkGate, and RATs such as AsyncRAT / Remcos. The pasted one-liner typically abuses
+  hidden-window PowerShell with -EncodedCommand / IEX / DownloadString to pull a stage-2 payload over
+  HTTP(S). Command-line indicators are also cross-referenced with the HKCU\...\Explorer\RunMRU artifact
+  that records the pasted command.
+references:
+  - https://thehackernews.com/2026/12/2026-cyber-threat-trends-no-soc-can.html
+  - https://any.run/cybersecurity-blog/annual-report-2026/
+  - https://app.any.run/tasks/55d3ead7-c07a-4fb1-aa42-8c397d1a0f8a
+  - https://app.any.run/tasks/7cea2a41-1db8-40e5-bf95-d2dfb20179d0
+  - https://any.run/features/
+  - https://any.run/enterprise/
+author:
+date: 2026-12-15
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\explorer.exe'
+  selection_child_interpreter:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\mshta.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\rundll32.exe'
+      - '\certutil.exe'
+      - '\curl.exe'
+      - '\bitsadmin.exe'
+  selection_suspicious_commandline:
+    CommandLine|contains:
+      - 'iex'
+      - 'IEX'
+      - 'Invoke-Expression'
+      - 'Invoke-WebRequest'
+      - 'iwr '
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'Net.WebClient'
+      - 'Start-BitsTransfer'
+      - 'FromBase64String'
+      - '-EncodedCommand'
+      - '-enc '
+      - '-e '
+      - '-w hidden'
+      - '-WindowStyle Hidden'
+      - '-w h'
+      - '-nop '
+      - '-NoProfile'
+      - '-ExecutionPolicy Bypass'
+      - '-ep bypass'
+      - 'http://'
+      - 'https://'
+      - 'mshta http'
+      - 'mshta https'
+  filter_legit_admin_scripts:
+    CommandLine|contains:
+      - 'C:\Windows\System32\WindowsPowerShell\v1.0\Modules'
+      - 'C:\Program Files\'
+      - 'C:\Program Files (x86)\'
+      - 'MouseWithoutBorders'
+      - 'Synergy'
+  filter_known_installers:
+    Image|endswith:
+      - '\powershell.exe'
+    CommandLine|contains:
+      - '-File'
+    CurrentDirectory|contains:
+      - 'C:\Windows\System32'
+  condition: selection_parent and selection_child_interpreter and selection_suspicious_commandline and not filter_legit_admin_scripts and not filter_known_installers
+fields:
+  - User
+  - ParentImage
+  - ParentCommandLine
+  - Image
+  - CommandLine
+  - CurrentDirectory
+  - IntegrityLevel
+  - ProcessId
+falsepositives:
+  - Legitimate IT administrators or power users running one-off PowerShell/cmd one-liners from the Run dialog
+    (e.g. quick diagnostics, winget/curl downloads). These should be whitelisted by hash/signed script path,
+    by the specific CommandLine, and by the responsible user account.
+  - Software deployment and RMM tooling that launches interpreters from explorer.exe context
+    (e.g. Chocolatey, Scoop, Intune/SCCM user-context installers). Provide the exact CommandLine and
+    ParentCommandLine from the EDR telemetry to build a durable exclusion.
+  - Legacy or custom desktop utilities that use Win+R for launching helper scripts - collect the file
+    hash, signer and typical CurrentDirectory from the IT team to suppress.
+  - To reduce noise, correlate with the registry artifact HKCU\Software\Microsoft\Windows\CurrentVersion\
+    Explorer\RunMRU (value "a"/"a-1" containing the pasted command) and with DNS/HTTP telemetry to
+    the downloaded script or binary before escalating.
+  - Advice to IT/SOC: enable PowerShell Script Block Logging (EventID 4104) and Module Logging, plus
+    command-line auditing (EventID 4688 with process command line) to enrich this rule's fidelity.
+level: high
+tags:
+  - attack.initial_access
+  - attack.execution
+  - attack.defense_evasion
+  - attack.t1204.004
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1218.005
+  - attack.t1218.011
+  - attack.t1105
+  - attack.t1027
+  - attack.t1140
+  - attack.t1566
