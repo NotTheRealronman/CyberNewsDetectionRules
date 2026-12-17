@@ -1,0 +1,33 @@
+title: GitLab Workhorse ExifTool Metadata Stripping Perl Error
+id: ''
+status: draft
+description: Detects GitLab Workhorse application log events where ExifTool metadata stripping fails with a Perl error, which may indicate attempted exploitation of an ExifTool image-processing vulnerability via crafted image uploads.
+references:
+  - https://thehackernews.com/2026/12/gitlab-patches-critical-exiftool-flaw.html
+  - https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/
+  - https://exiftool.org/ExifTool.html
+  - https://metacpan.org/release/EXIFTOOL/Image-ExifTool-13.68/changes
+  - https://gitlab.com/gitlab-security-oss/tldr/-/blob/main/Detections/platforms/GitLab/Vulnerability%20Detections/workhorse_exiftool_strip_perl_error.md
+author: ''
+date: 2026-05-09
+logsource:
+  category: application
+  product: gitlab
+  service: workhorse
+detection:
+  selection:
+    message|contains|all:
+      - 'exiftool'
+      - 'perl'
+      - 'error'
+  condition: selection
+falsepositives:
+  - Legitimate image uploads containing malformed or unsupported metadata that cause ExifTool to emit Perl warnings or errors.
+  - Administrative or maintenance activity involving image processing and metadata stripping.
+  - Known benign uploads from trusted users or CI/CD jobs; correlate with upload source, filename, content type, and ExifTool/GitLab version before whitelisting.
+level: high
+tags:
+  - attack.initial_access
+  - attack.execution
+  - attack.t1190
+  - attack.t1059
