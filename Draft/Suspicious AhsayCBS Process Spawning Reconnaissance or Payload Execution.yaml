@@ -1,0 +1,93 @@
+title: Suspicious AhsayCBS Process Spawning Reconnaissance or Payload Execution
+id: ""
+status: draft
+description: 'Detects post-exploitation process execution from AhsayCBS/Java services consistent with CVE-2026-105133 and CVE-2026-105134 exploitation and Pendlock Rust backdoor deployment, including execution guardrail host fingerprinting.'
+references:
+  - 'https://thehackernews.com/2026/12/new-pendlock-rust-backdoor-runs-only-on.html'
+  - 'https://businessinsights.bitdefender.com/pendlock-rust-implant-malware-research'
+  - 'https://attack.mitre.org/techniques/T1480/001/'
+  - 'https://thehackernews.com/2026/11/attackers-exploit-ahsaycbs-flaws-to.html'
+  - 'https://www.bitdefender.com/en-us/blog/businessinsights/technical-advisory-ahsaycbs-exploitation-chain-cve-2026-105133-cve-2026-105134'
+author: ""
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent_ahsay:
+    ParentImage|contains:
+      - '\AhsayCBS\'
+      - '\ahsaycbs\'
+  selection_parent_java:
+    ParentImage|endswith:
+      - '\java.exe'
+    ParentCommandLine|contains:
+      - 'ahsaycbs'
+      - 'AhsayCBS'
+  selection_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\pendlock.exe'
+      - '\pendlock.dll'
+  selection_recon:
+    CommandLine|contains:
+      - 'whoami'
+      - 'hostname'
+      - 'ipconfig'
+      - 'systeminfo'
+      - 'wmic csproduct'
+      - 'wmic bios'
+      - 'net user'
+      - 'net localgroup'
+      - 'getmac'
+      - 'vol'
+      - 'reg query'
+  selection_env_keying:
+    CommandLine|contains:
+      - 'ComputerName'
+      - 'UserName'
+      - 'DomainName'
+      - 'MACAddress'
+      - 'VolumeSerialNumber'
+      - 'GetAdaptersInfo'
+      - 'GetComputerName'
+      - 'GetUserName'
+  selection_payload:
+    CommandLine|contains:
+      - 'pendlock'
+      - 'C:\ProgramData\'
+      - '%TEMP%'
+      - 'powershell -enc'
+      - 'FromBase64String'
+  filter_legit:
+    ParentImage|contains:
+      - '\AhsayCBS\'
+    CommandLine|contains:
+      - 'ahsaycbs.exe'
+      - 'AhsayCBS Service'
+  condition: (selection_parent_ahsay or selection_parent_java) and selection_child and (selection_recon or selection_env_keying or selection_payload) and not filter_legit
+falsepositives:
+  - 'Legitimate AhsayCBS maintenance, backup, monitoring, or administrative scripts invoking cmd.exe or PowerShell.'
+  - 'Approved automation that queries hostname, user, domain, MAC, or volume information during backup operations.'
+  - 'Temporary payload names or command-line strings matching the listed keywords in authorized software packaging or testing.'
+level: high
+tags:
+  - attack.initial_access
+  - attack.execution
+  - attack.t1190
+  - attack.t1480.001
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1082
+  - attack.t1016
+  - attack.t1033
+  - attack.t1087
