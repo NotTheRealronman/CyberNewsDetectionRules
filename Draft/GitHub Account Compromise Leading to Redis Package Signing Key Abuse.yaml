@@ -1,0 +1,81 @@
+title: GitHub Account Compromise Leading to Redis Package Signing Key Abuse
+id: 
+status: draft
+description: Detects suspicious GitHub audit log events indicative of account takeover targeting Redis maintainers, which were leveraged in a supply chain attack against the Redis package signing key and Linux Redis deployments. The activity includes unauthorized credential creation (PATs, SSH/deploy keys), repository/tag manipulation, and publication of Redis packages or releases by anomalous actors.
+references:
+    - https://thehackernews.com/2026/12/two-redis-engineers-github-accounts.html
+    - https://redis.io/blog/security-incident-redis-development-systems-122026/
+    - https://redis.io/docs/latest/operate/oss_and_stack/install/archive/install-redis/install-redis-on-linux/
+    - https://www.stepsecurity.io/blog/redis-ci-account-compromise-timeline
+    - https://www.aikido.dev/blog/redis-github-accounts-compromised
+    - https://thehackernews.com/2026/12/bex-supply-chain-attack-dumps.html
+    - https://thehackernews.com/2026/12/hashicorp-urges-users-to-pause.html
+author: 
+date: 2026-12-26
+logsource:
+    product: github
+    category: audit
+    service: audit_log
+detection:
+    selection_credential_creation:
+        action:
+            - 'personal_access_token.create'
+            - 'public_key.create'
+            - 'deploy_key.create'
+            - 'oauth_authorization.create'
+            - 'integration_installation.create'
+    selection_secret_access:
+        action:
+            - 'secret_scanning_alert.reopen'
+            - 'org.secret_access'
+            - 'repo.secret_read'
+        repo|contains:
+            - 'redis'
+    selection_repo_manipulation:
+        action:
+            - 'git.push'
+            - 'release.create'
+            - 'release.publish'
+            - 'release.update'
+            - 'package.publish'
+            - 'branch_protection.disable'
+            - 'protected_branch.policy_override'
+            - 'repo.archived'
+        repo|contains:
+            - 'redis'
+    selection_workflow_abuse:
+        action:
+            - 'workflows.update_workflow'
+            - 'workflows.approve_workflow_job'
+            - 'workflows.completed_workflow_run'
+        repo|contains:
+            - 'redis'
+    filter_known_maintainers:
+        actor|in:
+            - 'redis-official-bot'
+            - 'dependabot[bot]'
+            - 'github-actions[bot]'
+    condition: (selection_credential_creation or selection_secret_access or selection_repo_manipulation or selection_workflow_abuse) and not filter_known_maintainers
+falsepositives:
+    - Legitimate maintainer activity (whitelist known Redis release engineers by actor and source IP)
+    - Routine CI/CD publishing jobs from trusted workflow runners (exclude github-actions[bot] from trusted repos)
+    - Scheduled package releases that originate from expected source IP ranges or verified GPG-signed commits
+    - Onboarding of new maintainers performing key/PAT creation from corporate IP ranges
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1078
+    - attack.t1078.004
+    - attack.credential_access
+    - attack.t1552
+    - attack.t1552.001
+    - attack.t1550.001
+    - attack.persistence
+    - attack.t1098
+    - attack.t1098.001
+    - attack.defense_evasion
+    - attack.t1565.001
+    - attack.supply_chain_compromise
+    - attack.t1195.002
+    - attack.impact
+    - attack.t1496
