@@ -1,0 +1,46 @@
+title: Android Keenadu Firmware Backdoor Network Activity
+ID: ""
+status: draft
+Description: Detects Android devices attempting network connections associated with Keenadu firmware-level backdoor activity by matching process/image, destination hostname/domain, or DNS query keywords. The rule is intended for Android EDR/mobile network telemetry and supports detection of Keenadu command-and-control and BSI notification activity described in the referenced reporting.
+Refrences:
+  - https://thehackernews.com/2026/12/germany-sends-security-alerts-to.html
+  - https://github.com/BSI-Bund/keenadu-notification
+  - https://www.bsi.bund.de/DE/Themen/Verbraucherinnen-und-Verbraucher/Cyber-Sicherheitslage/Methoden-der-Cyber-Kriminalitaet/Botnetze/Steckbriefe-aktueller-Botnetze/Steckbriefe/Keenadu/keenadu_node.html
+  - https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html
+  - https://www.bfdi.bund.de/SharedDocs/Kurzmeldungen/DE/2026/27_BSI_Keenadu.html
+  - https://thehackernews.com/2024/12/germany-disrupts-badbox-malware-on.html
+  - https://thehackernews.com/2026/02/keenadu-firmware-backdoor-infects.html
+  - https://securelist.com/how-to-protect-against-preinstalled-android-malware/122093/
+  - https://www.sophos.com/en-us/blog/android-devices-ship-with-firmware-level-malware
+  - https://securelist.com/keenadu-android-backdoor/118913/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+Author: ""
+Date: 2026-05-06
+Logsource:
+  Category: network_connection
+  Product: android
+  Service: network
+Detection:
+  selection_process:
+    Image|contains:
+      - 'keenadu'
+      - 'keenu'
+  selection_destination:
+    DestinationHostname|contains:
+      - 'keenadu'
+      - 'keenu'
+  selection_dns:
+    QueryName|contains:
+      - 'keenadu'
+      - 'keenu'
+  condition: selection_process or selection_destination or selection_dns
+False Positives:
+  - Legitimate Android applications, security tools, or OEM firmware components containing 'keenadu' or 'keenu' in package, process, or domain names.
+  - Authorized BSI notification or remediation infrastructure used to alert infected devices; validate and whitelist only after confirmation.
+  - Security research, sandboxing, or malware analysis activity involving Keenadu samples.
+Level: high
+tags:
+  - attack.t1071.001
+  - attack.t1105
+  - attack.t1407
+  - attack.t1437
