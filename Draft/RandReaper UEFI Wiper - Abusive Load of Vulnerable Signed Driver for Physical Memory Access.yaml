@@ -1,0 +1,52 @@
+title: RandReaper UEFI Wiper - Abusive Load of Vulnerable Signed Driver for Physical Memory Access
+id:
+status: draft
+description: Detects the loading of signed-but-vulnerable kernel drivers commonly abused by the RandReaper UEFI wiper (attributed to an Iran-linked threat actor) to map physical memory and overwrite the SPI flash / UEFI firmware of a victim host, leading to full disk destruction. RandReaper was used to target an Israeli defense-linked company.
+references:
+  - https://thehackernews.com/2026/12/new-randreaper-uefi-wiper-targets.html
+  - https://www.eset.com/blog/en/research/randreaper-uefi-wiper-targets-israeli-company/
+  - https://thehackernews.com/2026/06/threatsday-bulletin-ai-agents-gone.html
+author:
+date: 2026/12/01
+logsource:
+  category: driver_load
+  product: windows
+  service: sysmon
+detection:
+  selection_eventid:
+    EventID: 6
+  selection_vulnerable_driver:
+    ImageLoaded|endswith:
+      - '\physmem.sys'
+      - '\WinRing0.sys'
+      - '\WinRing0x64.sys'
+      - '\RTCore64.sys'
+      - '\gdrv.sys'
+      - '\msio64.sys'
+      - '\EneIo64.sys'
+      - '\EneTechIo64.sys'
+      - '\AsIO3.sys'
+      - '\AsIO2.sys'
+      - '\VBoxGuest.sys'
+      - '\dbk64.sys'
+  selection_randreaper_artifact:
+    ImageLoaded|contains:
+      - 'randreaper'
+      - 'rand_reaper'
+  selection_suspicious_signature:
+    SignatureStatus: 'Unavailable'
+  condition: selection_eventid and (selection_vulnerable_driver or selection_randreaper_artifact or selection_suspicious_signature)
+falsepositives:
+  - Legitimate hardware monitoring tools (OpenHardwareMonitor, HWiNFO, CPU-Z, CrystalDiskInfo, MSI Afterburner, ASUS AI Suite) that legitimately load WinRing0 or other low-level I/O drivers
+  - OEM motherboard/RGB vendor utilities that use RTCore64 / gdrv / EneIo drivers
+  - Anti-cheat and DRM components that ship with their own signed kernel drivers
+  - Virtualization software (VirtualBox) loading VBoxGuest.sys
+  - Please baseline drivers with SignatureStatus=Unavailable across endpoints before enabling this rule; whitelist the specific signed parent processes and hashes of legitimate hardware monitoring software
+level: critical
+tags:
+  - attack.defense_evasion
+  - attack.t1068
+  - attack.impact
+  - attack.t1561.002
+  - attack.t1542.001
+  - attack.t1542
