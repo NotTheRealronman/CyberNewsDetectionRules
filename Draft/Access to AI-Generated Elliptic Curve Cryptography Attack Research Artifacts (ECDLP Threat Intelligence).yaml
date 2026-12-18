@@ -1,0 +1,84 @@
+title: Access to AI-Generated Elliptic Curve Cryptography Attack Research Artifacts (ECDLP Threat Intelligence)
+id: 
+status: draft
+description: |
+  Detects network access to publicly released AI-generated cryptographic research artifacts targeting
+  Bitcoin and Ethereum elliptic curve cryptography (ECDLP). The referenced GitHub repositories
+  (kzoacn/math releases ec-dlog-lean-v1, ec-dlog-sqrt12-v1, PR #7, Issue #3) contain AI-produced proofs
+  and code for accelerated elliptic-curve discrete logarithm computations. While currently deemed
+  computationally impractical, these artifacts are early indicators of post-quantum / cryptanalytic
+  offensive research that could precede targeted cryptocurrency wallet exploitation, Tornado Cash
+  liquidity exit events, or enterprise key-material compromise. This rule flags hosts and users
+  querying these indicators so defenders can correlate with wallet activity, key management, or
+  crypto-service anomalies.
+references:
+  - https://thehackernews.com/2026/12/ai-generated-attack-on-bitcoin-and.html
+  - https://thehackernews.com/2026/12/openai-and-anthropic-confirm.html
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html
+  - https://github.com/kzoacn/math/releases/tag/ec-dlog-lean-v1
+  - https://github.com/kzoacn/math/releases/tag/ec-dlog-sqrt12-v1
+  - https://github.com/kzoacn/math/pull/7
+  - https://github.com/kzoacn/math/issues/3
+  - https://cointelegraph.com/news/justin-drake-urges-tornado-cash-users-to-exit-over-the-coming-days
+  - https://pq.ethereum.org/updates/
+author: 
+date: 2026/12/10
+logsource:
+  category: web
+  product: any
+detection:
+  selection_github_repo:
+    c-uri|contains:
+      - 'kzoacn/math'
+      - 'ec-dlog-lean-v1'
+      - 'ec-dlog-sqrt12-v1'
+  selection_github_api:
+    c-uri|contains:
+      - '/repos/kzoacn/math'
+      - 'kzoacn/math/pull/7'
+      - 'kzoacn/math/issues/3'
+  selection_pq_ethereum:
+    c-uri|contains:
+      - 'pq.ethereum.org'
+  selection_crypto_keywords:
+    c-uri|contains:
+      - 'ec-dlog'
+      - 'ECDLP'
+      - 'elliptic curve discrete log'
+    c-uri|contains|any:
+      - 'bitcoin'
+      - 'ethereum'
+      - 'private key'
+      - 'seed phrase'
+  selection_ua:
+    c-user-agent|contains:
+      - 'git/'
+      - 'curl'
+      - 'python-requests'
+      - 'Go-http-client'
+  timeframe: 5m
+  condition: (selection_github_repo or selection_github_api or selection_pq_ethereum) or (selection_crypto_keywords and selection_ua)
+falsepositives:
+  - Legitimate cryptography researchers, academic institutions, or advanced development teams
+    reviewing the public kzoacn/math repository or Ethereum post-quantum working-group materials.
+  - Automated GitHub mirroring, dependency scanners, or SBOM tools pulling from these repositories.
+  - Threat-intelligence collection and security operations teams monitoring the leaked artifacts.
+  - Whitelist known security research egress IPs, approved GitHub Enterprise mirrors, and internal
+    CI/CD runners that perform periodic repository mirroring.
+  - Recommend the IT/security team publish allow-listed user agents, corporate GitHub mirror
+    hostnames, and analyst JP/UA identifiers to suppress legit research traffic.
+level: medium
+tags:
+  - attack.t1588.002
+  - attack.t1600
+  - attack.t1552
+  - attack.resource_development
+  - attack.defense_evasion
+  - attack.credential_access
+  - attack.collection
+  - cryptocurrency
+  - cryptography
+  - post_quantum
+  - ai_generated_attack
+  - ecdlp
