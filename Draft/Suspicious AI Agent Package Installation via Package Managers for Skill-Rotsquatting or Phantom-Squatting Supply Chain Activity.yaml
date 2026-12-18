@@ -1,0 +1,93 @@
+title: Suspicious AI Agent Package Installation via Package Managers for Skill-Rotsquatting or Phantom-Squatting Supply Chain Activity
+id: ""
+status: draft
+description: Detects AI coding agents or assistant processes spawning package managers or download utilities to install or fetch packages, which can indicate researcher-planted or typosquatted dependency downloads in AI-agent supply chain experiments.
+references:
+  - https://thehackernews.com/2026/12/ai-agents-at-fortune-500-firms-download.html
+  - https://bloom.security/blog/skill-rotsquatting
+  - https://thehackernews.com/2026/09/claimed-bug-bounty-hunter-likely-used.html
+  - https://unit42.paloaltonetworks.com/phantom-squatting-hallucinated-web-domains/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_ai_parent_image:
+    ParentImage|endswith:
+      - '\Cursor.exe'
+      - '\Code.exe'
+      - '\claude.exe'
+      - '\codex.exe'
+      - '\copilot.exe'
+      - '\aider.exe'
+      - '\python.exe'
+      - '\node.exe'
+  selection_ai_parent_cmd:
+    ParentCommandLine|contains:
+      - 'cursor'
+      - 'claude'
+      - 'copilot'
+      - 'codex'
+      - 'aider'
+      - 'continue'
+      - 'openai'
+      - 'anthropic'
+      - 'language-server'
+  selection_pkg_manager:
+    Image|endswith:
+      - '\npm.exe'
+      - '\npx.exe'
+      - '\yarn.exe'
+      - '\pnpm.exe'
+      - '\pip.exe'
+      - '\pip3.exe'
+      - '\python.exe'
+      - '\python3.exe'
+      - '\go.exe'
+      - '\cargo.exe'
+      - '\gem.exe'
+      - '\composer.exe'
+      - '\curl.exe'
+      - '\wget.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+    CommandLine|contains:
+      - 'npm install'
+      - 'npm i '
+      - 'npx '
+      - 'yarn add'
+      - 'pnpm add'
+      - 'pip install'
+      - 'pip3 install'
+      - 'python -m pip install'
+      - 'go get'
+      - 'cargo add'
+      - 'gem install'
+      - 'composer require'
+      - 'curl '
+      - 'wget '
+      - 'Invoke-WebRequest'
+      - 'iwr '
+      - 'Start-BitsTransfer'
+  filter_known_build_agent:
+    User|contains:
+      - 'svc-build'
+      - 'svc-ci'
+      - 'automation'
+  condition: (selection_ai_parent_image or selection_ai_parent_cmd) and selection_pkg_manager and not filter_known_build_agent
+falsepositives:
+  - Legitimate AI coding assistants installing or updating packages during development.
+  - CI/CD service accounts, build automation, and package manager bootstrap activity.
+  - Administrative scripts or power users downloading packages from approved internal mirrors.
+  - Exclude approved package names, approved registries, and known AI agent parent processes after validation.
+level: high
+tags:
+  - attack.t1195.002
+  - attack.t1071.001
+  - attack.t1105
+  - attack.t1059.001
+  - attack.t1059.004
+  - attack.t1204.002
