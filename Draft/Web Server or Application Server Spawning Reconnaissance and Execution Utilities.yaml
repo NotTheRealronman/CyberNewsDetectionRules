@@ -1,0 +1,104 @@
+title: Web Server or Application Server Spawning Reconnaissance and Execution Utilities
+id: ''
+status: draft
+description: Detects potential rapid post-exploitation activity following the exploitation of an internet-facing web or application server, consistent with machine-speed exploitation of newly disclosed CVEs. Threat actors increasingly automate the exploitation of public-facing applications (e.g., IIS, Apache, Nginx, Tomcat) and immediately spawn command interpreters and living-off-the-land binaries to establish access, perform discovery, and move laterally within seconds of a successful exploit. This rule identifies suspicious child processes spawned by web server processes.
+references:
+  - https://thehackernews.com/2026/12/when-attackers-move-at-machine-speed-7.html
+  - https://www.cisa.gov/news-events/alerts/2026/12/09/cisa-adds-six-known-exploited-vulnerabilities-catalog
+  - https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages
+  - https://www.sans.org/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: 2026-12-09
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\w3wp.exe'
+      - '\httpd.exe'
+      - '\nginx.exe'
+      - '\tomcat.exe'
+      - '\tomcat9.exe'
+      - '\tomcat10.exe'
+      - '\java.exe'
+      - '\php-cgi.exe'
+      - '\coldfusion.exe'
+      - '\ws_ftp_enterprise.exe'
+  selection_child_shell:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\bash.exe'
+      - '\sh.exe'
+  selection_child_lotlbin:
+    Image|endswith:
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\curl.exe'
+      - '\wget.exe'
+      - '\whoami.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\nltest.exe'
+      - '\regsvr32.exe'
+      - '\rundll32.exe'
+      - '\schtasks.exe'
+      - '\at.exe'
+      - '\sc.exe'
+      - '\wevtutil.exe'
+      - '\ntdsutil.exe'
+      - '\ncat.exe'
+  selection_suspicious_cmd:
+    CommandLine|contains:
+      - 'IEX'
+      - 'Invoke-Expression'
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'FromBase64String'
+      - 'EncodedCommand'
+      - '-enc '
+      - 'certutil -urlcache'
+      - 'bitsadmin /transfer'
+      - 'net user /add'
+      - 'net localgroup administrators'
+      - 'schtasks /create'
+      - 'reg add'
+      - 'vssadmin delete shadows'
+  condition: selection_parent and (selection_child_shell or selection_child_lotlbin or selection_suspicious_cmd)
+fields:
+  - ParentImage
+  - ParentCommandLine
+  - Image
+  - CommandLine
+  - User
+  - CurrentDirectory
+  - ProcessGuid
+  - ParentProcessGuid
+falsepositives:
+  - Legitimate administrative scripts or deployment tooling executed under the web server service account (e.g., IIS application pool identities used for health checks or maintenance tasks).
+  - Monitoring, backup, or antivirus agents invoking discovery or transfer utilities from a web server process.
+  - Custom web applications that legitimately shell out to system utilities (cmd.exe, powershell.exe, curl.exe) for scheduled tasks or integration jobs.
+  - Development or staging environments where administrators run diagnostic commands from an application server.
+  - Recommend baselining legitimate parent-child process relationships per environment and adding explicit Application Pool identity, command-line, or host-based exclusions to the allowlist. Capture and document the responsible service account and task name for each approved exclusion.
+level: high
+tags:
+  - attack.initial_access
+  - attack.execution
+  - attack.persistence
+  - attack.discovery
+  - attack.lateral_movement
+  - attack.t1190
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1505.003
+  - attack.t1053.005
+  - attack.t1105
+  - attack.t1087
+  - attack.t1018
