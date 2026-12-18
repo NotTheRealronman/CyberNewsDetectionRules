@@ -1,0 +1,69 @@
+title: WebRTC Payment Card Skimmer - Anomalous STUN/TURN Exfiltration Traffic
+id: 
+status: draft
+description: |
+  Detects WebRTC-based payment card skimmer exfiltration activity. Recent skimming 
+  campaigns abuse legitimate CDN providers (jsDelivr and Lowe's CDN) to host 
+  malicious JavaScript injected into e-commerce checkout pages. The skimmer 
+  harvests payment card details and exfiltrates them through WebRTC 
+  (RTCPeerConnection) data channels, bypassing Content Security Policy (CSP) 
+  restrictions that normally block unauthorized outbound connections. This rule 
+  detects STUN/TURN traffic (UDP/TCP 3478, 5349) directed to non-standard or 
+  attacker-controlled WebRTC endpoints, deviating from common legitimate 
+  STUN/TURN providers, which is indicative of data exfiltration from a 
+  compromised browser session.
+references:
+  - https://thehackernews.com/2026/12/hackers-abuse-jsdelivr-and-lowes-cdns.html
+  - https://www.reflectiz.com/blog/webrtc-skimmer-github-jsdelivr/
+  - https://guard.io/labs/papercut---80-us-newspaper-websites-served-a-credit-card-stealer
+  - https://sansec.io/research/webrtc-skimmer
+  - https://blog.report-uri.com/magecart-hits-the-fortune-100-lowes-infected-with-a-payment-card-skimmer/
+  - https://thehackernews.com/2026/01/long-running-web-skimming-campaign.html
+  - https://blog.report-uri.com/attackers-arent-removing-your-csp-theyre-editing-it/
+author: 
+date: 2026/12/01
+logsource:
+  category: firewall
+  product: generic
+detection:
+  selection_stun_ports:
+    dst_port:
+      - 3478
+      - 5349
+  selection_proto:
+    proto:
+      - 'udp'
+      - 'tcp'
+  selection_action:
+    action: 'allow'
+  filter_known_legit_stun:
+    dst_ip:
+      - '142.250.0.0/15'    # Google STUN/TURN (stun.l.google.com)
+      - '74.125.0.0/16'     # Google
+      - '173.194.0.0/16'    # Google
+      - '104.16.0.0/13'     # Cloudflare STUN/TURN
+      - '172.64.0.0/13'     # Cloudflare
+  filter_known_corporate_webrtc:
+    src_ip:
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+  condition: selection_stun_ports and selection_proto and selection_action and not filter_known_legit_stun
+falsepositives:
+  - Legitimate video conferencing / collaboration applications (Zoom, Microsoft Teams, 
+    Webex, Google Meet) that use WebRTC over STUN/TURN
+  - Corporate VoIP and unified communications platforms
+  - WebRTC-based customer support chat widgets with legitimate third-party STUN/TURN
+  - Employees using WebRTC-enabled chat applications on workstations
+  - Legitimate STUN/TURN servers hosted by the organization itself - IT teams should 
+    whitelist internal STUN/TURN IP addresses and add them to the filter_known_legit_stun 
+    block above
+  - Recommend enriching detection with process telemetry (browser PIDs, browser name) 
+    and correlating with recent jsDelivr/Lowe's CDN requests to reduce false positives
+level: medium
+tags:
+  - attack.t1195.002   # Supply Chain Compromise: Compromise Software Supply Chain (CDN abuse)
+  - attack.t1059.007   # Command and Scripting Interpreter: JavaScript
+  - attack.t1567       # Exfiltration Over Web Service
+  - attack.t1071.001   # Application Layer Protocol: Web Protocols
+  - attack.t1048       # Exfiltration Over Alternative Protocol
