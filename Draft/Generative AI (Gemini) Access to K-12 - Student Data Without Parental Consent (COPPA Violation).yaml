@@ -1,0 +1,130 @@
+title: Generative AI (Gemini) Access to K-12 / Student Data Without Parental Consent (COPPA Violation)
+id: ''
+status: draft
+description: >
+  Detects SaaS / cloud audit activity where generative AI services (Google Gemini, Bard,
+  Vertex AI, AI Studio, Duet AI, and OAuth app consent grants for AI apps) are enabled,
+  invoked, or granted data access inside educational / K-12 tenant contexts, especially
+  where student accounts or under-13 accounts are involved and no approved parental
+  consent record exists. This mirrors the behavioral pattern described in the FTC's
+  record $1B COPPA settlement with Google, where Gemini/AI features were allowed to
+  access children's school data and misrepresentations were made about the privacy
+  protections of education products such as Google Workspace for Education and Classroom.
+references:
+  - https://thehackernews.com/2026/12/google-agrees-to-record-1-billion-ftc.html
+  - https://www.ftc.gov/legal-library/browse/rules/childrens-online-privacy-protection-rule-coppa
+  - https://www.ftc.gov/news-events/news/press-releases/2026/12/ftc-will-require-google-pay-record-1-billion-settle-charges-it-violated-childrens-privacy-law
+  - https://blog.google/products-and-platforms/products/education/ai-products-controls/
+  - https://www.nytimes.com/2026/11/03/us/google-search-schools-restrict-ai.html
+  - https://www.latimes.com/california/story/2026-12-16/google-ai-search-ftc-settlement
+  - https://www.nytimes.com/2026/08/14/business/google-gemini-ai-schools.html
+  - https://x.com/SenSanders/status/2117700813544185865
+  - https://x.com/NYCMayor/status/2117692668213940677
+  - https://x.com/ChopraUSA/status/2117702600212508949
+  - https://apnews.com/article/google-artificial-intelligence-education-students-39f1e77e7fe235b8b00e10af06ef8b27
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: 2026-12-16
+logsource:
+  category: application
+  product: google_workspace
+  service: audit
+detection:
+  selection_ai_event:
+    event_name|contains:
+      - 'gemini'
+      - 'generatecontent'
+      - 'generativeai'
+      - 'generative_ai'
+      - 'vertexai'
+      - 'vertex_ai'
+      - 'bard'
+      - 'ai.google.dev'
+      - 'aistudio'
+      - 'ai_studio'
+      - 'duet'
+      - 'assist'
+  selection_ai_application:
+    application_name|contains:
+      - 'gemini'
+      - 'generative ai'
+      - 'bard'
+      - 'vertex ai'
+      - 'ai studio'
+      - 'duet ai'
+      - 'google ai'
+  selection_ai_oauth_grant:
+    event_name|contains:
+      - 'authorize'
+      - 'grant'
+      - 'consent'
+    app_name|contains:
+      - 'gemini'
+      - 'bard'
+      - 'generative'
+      - 'ai'
+  selection_education_tenant:
+    user_email|contains:
+      - '.k12.'
+      - 'k12.'
+      - '@k12'
+      - 'k12.'
+      - 'students.'
+      - 'student.'
+      - 'schools.'
+      - '@schools'
+      - 'classroom'
+      - '.edu'
+  selection_education_actor:
+    actor_email|contains:
+      - '.k12.'
+      - 'k12.'
+      - '@k12'
+      - 'students.'
+      - 'student.'
+      - 'schools.'
+      - '@schools'
+      - 'classroom'
+  selection_education_param:
+    event_parameters|contains:
+      - 'k12'
+      - 'education'
+      - 'student'
+      - 'classroom'
+  selection_minor_account:
+    user_age_group|contains:
+      - 'UNDER_13'
+      - 'MINOR'
+      - 'UNDER13'
+      - 'CHILD'
+  selection_consent_missing:
+    consent_status|contains:
+      - 'NOT_GRANTED'
+      - 'NOT_PROVIDED'
+      - 'UNKNOWN'
+      - 'REVOKED'
+      - 'EXPIRED'
+  condition: >
+    (selection_ai_event or selection_ai_application or selection_ai_oauth_grant)
+    and
+    (selection_education_tenant or selection_education_actor or selection_education_param or selection_minor_account)
+    and not selection_consent_missing
+falsepositives:
+  - Legitimate, district-approved AI pilots in education tenancy where documented parental consent (COPPA verifiable parental consent) and a school-official consent agreement are on file — whitelist by tenant OU, admin actor, or approved Google Cloud project ID.
+  - Higher-education (.edu) institutions, adult learners, and teacher/admin accounts that legitimately use Gemini for lesson planning; whitelist by user_email domain and OU.
+  - Scheduled administrative audits or reporting jobs that read student records from Workspace Drive/Classroom APIs without touching AI services; whitelist by service account and user_agent.
+  - IT teams should add a consent record check (e.g., cross-reference the tenant's COPPA consent registry, Google Admin console "Services > Additional Google services" AI toggle, and age-based access settings) before escalating.
+  - Verify whether the tenant has disabled Gemini / generative AI in Admin console (Apps > Additional Google services > AI) and whether "age-based access settings" are enforced; any enablement event from a non-approved admin is a strong signal.
+level: high
+tags:
+  - attack.collection
+  - attack.t1213
+  - attack.t1119
+  - attack.t1530
+  - attack.t1078
+  - attack.exfiltration
+  - attack.t1567
+  - compliance.coppa
+  - compliance.ftc
+  - regulatory.children_privacy
+  - cloud.google_workspace
