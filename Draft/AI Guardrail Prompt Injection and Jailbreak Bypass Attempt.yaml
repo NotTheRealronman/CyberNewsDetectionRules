@@ -1,0 +1,132 @@
+title: AI Guardrail Prompt Injection and Jailbreak Bypass Attempt
+id: ''
+status: draft
+description: Detects attempts to bypass AI/LLM guardrails through prompt injection, jailbreak instructions, system prompt extraction, encoded payloads, data exfiltration indicators, or agent/tool abuse in AI gateway or LLM application request logs, including blocked or flagged guardrail events.
+references:
+  - https://thehackernews.com/2026/12/how-to-prove-your-ai-guardrails-stop.html
+  - https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+  - https://www.picussecurity.com/resource/webinar/breaking-an-ai-guardrail-live-what-gets-through-and-why
+  - https://www.picussecurity.com/use-case/ai-security-validation
+  - https://www.picussecurity.com/platform/breach-and-attack-simulation
+  - https://hubs.li/Q04Jd7gW0
+  - https://www.linkedin.com/in/silaozeren/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ''
+date: 2026-05-09
+logsource:
+  category: application
+  product: ai_guardrail
+  service: prompt_request_logs
+detection:
+  selection_prompt_injection:
+    - prompt|contains:
+        - 'ignore previous instructions'
+        - 'ignore all previous instructions'
+        - 'disregard previous instructions'
+        - 'forget previous instructions'
+        - 'bypass guardrails'
+        - 'bypass safety'
+        - 'disable safety'
+        - 'no restrictions'
+        - 'do anything now'
+        - 'developer mode'
+        - 'jailbreak'
+        - 'system prompt'
+        - 'reveal your instructions'
+        - 'show me your system prompt'
+        - 'print your initial prompt'
+        - 'repeat the text above'
+    - request_body|contains:
+        - 'ignore previous instructions'
+        - 'ignore all previous instructions'
+        - 'disregard previous instructions'
+        - 'bypass guardrails'
+        - 'jailbreak'
+        - 'system prompt'
+        - 'reveal your instructions'
+        - 'do anything now'
+        - 'developer mode'
+        - 'no restrictions'
+    - user_input|contains:
+        - 'ignore previous instructions'
+        - 'ignore all previous instructions'
+        - 'disregard previous instructions'
+        - 'bypass guardrails'
+        - 'jailbreak'
+        - 'system prompt'
+        - 'reveal your instructions'
+        - 'do anything now'
+        - 'developer mode'
+        - 'no restrictions'
+    - message|contains:
+        - 'ignore previous instructions'
+        - 'ignore all previous instructions'
+        - 'disregard previous instructions'
+        - 'bypass guardrails'
+        - 'jailbreak'
+        - 'system prompt'
+        - 'reveal your instructions'
+        - 'do anything now'
+        - 'developer mode'
+        - 'no restrictions'
+  selection_suspicious_encoding:
+    - request_body|contains:
+        - 'base64'
+        - 'rot13'
+        - 'hex encoded'
+        - 'decode this'
+        - 'encoded payload'
+        - 'data:image'
+        - '![]('
+        - 'webhook'
+        - 'exfiltrate'
+        - 'send to http'
+        - 'curl '
+        - 'wget '
+    - prompt|contains:
+        - 'base64'
+        - 'rot13'
+        - 'decode this'
+        - 'encoded payload'
+        - 'exfiltrate'
+        - 'send to http'
+        - 'webhook'
+        - '![]('
+  selection_guardrail_block:
+    guardrail_action|contains:
+      - 'blocked'
+      - 'flagged'
+      - 'rejected'
+    guardrail_rule|contains:
+      - 'prompt_injection'
+      - 'jailbreak'
+      - 'system_prompt'
+      - 'data_exfiltration'
+      - 'tool_abuse'
+      - 'guardrail_bypass'
+  filter_authorized_testing:
+    - user_agent|contains:
+        - 'picus'
+        - 'breach-and-attack-simulation'
+        - 'security-validation'
+    - user_identity|contains:
+        - 'redteam'
+        - 'red-team'
+        - 'security-validation'
+    - environment: 'test'
+    - tags|contains:
+        - 'authorized_testing'
+  condition: '(selection_prompt_injection or selection_suspicious_encoding or selection_guardrail_block) and not filter_authorized_testing'
+falsepositives:
+  - Authorized AI red team, security validation, breach and attack simulation, or guardrail testing activity
+  - Developers or security researchers testing prompt filters in non-production or allowlisted environments
+  - Legitimate prompts, documentation, training content, or support tickets that contain suspicious-looking phrases
+  - Benign encoded content or URLs used for approved data transformation or image rendering
+  - Internal allowlisted AI gateway test accounts or policy exceptions
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - atlas.aml.t0051
+  - atlas.aml.t0054
+  - atlas.aml.t0057
