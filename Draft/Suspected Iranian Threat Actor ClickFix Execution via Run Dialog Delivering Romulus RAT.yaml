@@ -1,0 +1,74 @@
+title: Suspected Iranian Threat Actor ClickFix Execution via Run Dialog Delivering Romulus RAT
+id: 
+status: draft
+description: |
+  Detects ClickFix-style execution where users, lured by fake news/verification websites (e.g., sites 
+  impersonating the Atlantic Council and CBS News), are tricked into pasting and running commands from the 
+  Windows Run dialog. The resulting child processes (PowerShell, mshta, curl, certutil, script hosts, etc.) 
+  commonly retrieve and launch second-stage payloads such as the Romulus RAT and communicate with Cavern C2 
+  infrastructure associated with suspected Iran-linked threat actors.
+references:
+  - https://thehackernews.com/2026/12/suspected-iranian-hackers-use-fake.html
+  - https://thehackernews.com/2026/11/romulus-clickfix-attacks-deliver-rat.html
+  - https://thehackernews.com/2026/07/iran-linked-hackers-use-new-cavern-c2.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: 
+date: 2026-12-01
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith: '\explorer.exe'
+  selection_child:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\mshta.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\cmd.exe'
+      - '\curl.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+  selection_cli_flags:
+    CommandLine|contains:
+      - 'powershell -w hidden'
+      - 'powershell -windowstyle hidden'
+      - 'powershell -enc'
+      - 'powershell.exe -w'
+      - 'IEX '
+      - 'Invoke-Expression'
+      - 'FromBase64String'
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'mshta http'
+      - 'mshta https'
+      - 'curl -'
+      - 'certutil -urlcache'
+      - 'certutil -decode'
+      - 'bitsadmin /transfer'
+      - 'wscript //e:jscript'
+      - 'cscript //e:jscript'
+      - 'rundll32 javascript'
+      - 'regsvr32 /s /n /u /i:http'
+  condition: selection_parent and selection_child and selection_cli_flags
+falsepositives:
+  - Legitimate administrative scripts invoked from the Windows Run dialog by IT staff
+  - Software installers or updaters that spawn PowerShell from explorer.exe
+  - Authorized automation or remote-support tooling (SCCM, Intune, RMM agents)
+  - Recommendation: confirm with the IT team whether the specific parent/child/command-line combination is expected, and whitelist by signed binaries, known admin usernames, and approved command hashes
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1059.005
+  - attack.t1204.004
+  - attack.t1218.005
+  - attack.t1105
+  - attack.defense_evasion
+  - attack.t1027
+  - attack.command_and_control
