@@ -1,0 +1,164 @@
+title: ClickFix Execution Chain Abusing PowerShell/mshta Leading to SUOMIRAT and MISTIC Deployment
+id: 
+status: draft
+description: |
+  Detects ClickFix-style social-engineering attacks where a victim is tricked into pasting
+  a clipboard-injected command into the Windows Run dialog (or a fake CAPTCHA prompt),
+  causing explorer.exe to spawn PowerShell, mshta, cmd, or other LOLBins with hidden
+  windows, encoded/obfuscated payloads, and remote download cradles. This execution
+  pattern is associated with the deployment of the Rust-based SUOMIRAT backdoor (with
+  worming capabilities), the MISTIC backdoor linked to KongTuke (Storm-1747), and the
+  broader Romulus/MINTSLOADER/GHOSTWEAVER ClickFix ecosystem that abuses compromised
+  WordPress sites and rotating C2 infrastructure.
+references:
+  - https://thehackernews.com/2026/12/new-rust-based-suomirat-backdoor-with.html
+  - https://thehackernews.com/2026/11/romulus-clickfix-attacks-deliver-rat.html
+  - https://thehackernews.com/2026/06/new-mistic-backdoor-linked-to-kongtuke.html
+  - https://thehackernews.com/2025/06/wordpress-sites-turned-weapon-how.html
+  - https://www.elastic.co/security-labs/threat-command/suomirat-rust-backdoor-clickfix-kongtuke
+  - https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-08-12-ClickFix-Campaign-Abuses-Mozilla-Firefox-Binary.txt
+  - https://thehackernews.com/2026/07/threatsday-cloud-bucket-hijacking.html#ransomware-tooling-overlap
+  - https://thehackernews.com/2026/03/hive0163-uses-ai-assisted-slopoly.html
+  - https://thehackernews.com/2026/06/operation-endgame-disrupts-socgholish.html
+  - https://kbourdakos.gr/articles/supply-chain-clickfix-rotating-c2-wordpress-backdoor.html
+  - https://thehackernews.com/2025/05/mintsloader-drops-ghostweaver-via.html
+author: 
+date: 2026-12-15
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  # ClickFix payloads launched interactively from Explorer / Run dialog / fake CAPTCHA
+  selection_parent:
+    ParentImage|endswith:
+      - '\explorer.exe'
+      - '\firefox.exe'
+      - '\chrome.exe'
+      - '\msedge.exe'
+
+  selection_child_lolbin:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\mshta.exe'
+      - '\cmd.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\bitsadmin.exe'
+      - '\certutil.exe'
+      - '\curl.exe'
+
+  selection_suspicious_cli:
+    CommandLine|contains:
+      - '-w h'
+      - '-w hidden'
+      - '-WindowStyle Hidden'
+      - '-NoProfile'
+      - '-ExecutionPolicy Bypass'
+      - '-EncodedCommand'
+      - '-enc '
+      - ' -e '
+      - 'FromBase64String'
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'Invoke-WebRequest'
+      - 'Invoke-RestMethod'
+      - 'Net.WebClient'
+      - 'Start-BitsTransfer'
+      - 'certutil -urlcache'
+      - 'certutil -decode'
+      - 'bitsadmin /transfer'
+      - 'iex ('
+      - 'IEX ('
+      - 'iwr '
+      - 'curl -s'
+      - 'curl.exe -s'
+      - 'mshta http'
+      - 'mshta https'
+      - 'javascript:'
+      - 'vbscript:'
+      - 'start /min'
+
+  # mshta just spawned by user from Run dialog with remote URL
+  selection_mshta_remote:
+    Image|endswith: '\mshta.exe'
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+
+  # Known SUOMIRAT / MISTIC / KongTuke staging paths & filenames
+  selection_staging_paths:
+    Image|endswith:
+      - '\suomirat.exe'
+      - '\mistic.exe'
+      - '\ghostweaver.exe'
+      - '\romulus.exe'
+      - '\mintsloader.exe'
+      - '\update.exe'
+      - '\svchost.exe'
+    CommandLine|contains:
+      - '\AppData\Roaming\'
+      - '\AppData\Local\Temp\'
+      - '\ProgramData\'
+      - '\Users\Public\'
+
+  # Removable media / worm-like mass copy behaviour
+  selection_worm_activity:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\cmd.exe'
+      - '\robocopy.exe'
+      - '\xcopy.exe'
+    CommandLine|contains|all:
+      - 'copy'
+      - '\\'
+    CommandLine|contains:
+      - '\Removable'
+      - '\Udisk'
+      - '\USB'
+      - 'XCOPY /'
+      - 'robocopy '
+
+  # Persistence via Run key created right after ClickFix execution
+  selection_persistence_cmd:
+    CommandLine|contains:
+      - 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
+      - 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+      - 'HKLM\Software\Microsoft\Windows\CurrentVersion\Run'
+      - 'CurrentVersion\RunOnce'
+      - 'schtasks /create'
+      - 'Register-ScheduledTask'
+      - 'New-ScheduledTask'
+
+  # Benign admin activity exclusion
+  filter_legit:
+    - Image|endswith: '\powershell.exe'
+      CommandLine|contains:
+        - 'Windows Defender'
+        - 'Get-MpComputerStatus'
+        - 'Update-MpSignature'
+    - CommandLine|contains:
+        - 'OneDriveSetup'
+        - 'MicrosoftEdgeUpdate'
+        - 'OfficeClickToRun'
+        - 'TeamsUpdate'
+
+  condition: >
+    (selection_parent AND selection_child_lolbin AND selection_suspicious_cli)
+    OR (selection_parent AND selection_mshta_remote)
+    OR (selection_staging_paths AND selection_suspicious_cli)
+    OR (selection_worm_activity AND selection_persistence_cmd)
+    AND NOT filter_legit
+falsepositives:
+  - Legitimate IT/administrative scripts that visibly launch PowerShell from explorer
+    via shortcut (.lnk) or taskbar with -NoProfile. Confirm with change-management tickets
+    and whitelist trusted admin hosts.
+  - Installer scripts that download from vendor CDNs. Whitelist file hashes and signer's
+    SmartScreen reputation.
+  - Software deployment tools (Intune, SCCM, PDQ) that spawn PowerShell/mshta from
+    explorer. Whitelist the parent Image hash or CommandLine patterns.
+  - Backup and imaging utilities using robocopy/xcopy to removable media. Whitelist
+    by authorized admin accounts and known tool paths.
+  - Users with disability-assistive tech that uses MSHA/HTA content. Whitelist by
+    signed code and host baseline.
+---
