@@ -1,0 +1,156 @@
+title: macOS Fake Job Interview Lure - Suspicious Execution of Attacker-Supplied Payload from Browser or Video Conferencing App
+id:
+status: draft
+description: |
+  Detects the delivery and execution stage of the North Korea-linked "fake job interview"
+  social engineering campaign that resulted in the November 2026 1Password backend
+  compromise. Victims were contacted through recruiting platforms and invited to a live
+  interview/coding session where they were lured into downloading and running an
+  attacker-supplied application, installer, or "take-home test" archive hosted on a
+  file-sharing service. The rule correlates a browser or video-conferencing parent
+  process (Zoom, Microsoft Teams, Webex, Slack, Chrome, Safari, Firefox) with the
+  execution of a binary/app/script from a user-writable, download, or temporary
+  directory, and with post-delivery tradecraft commonly used to bypass Gatekeeper and
+  establish persisting remote access or harvest browser/keychain credentials.
+references:
+  - https://thehackernews.com/2026/12/1password-hack-began-with-fake-job.html
+  - https://thehackernews.com/2026/11/1password-hacked-customer-data-and.html
+  - https://thehackernews.com/2026/07/north-korea-linked-hackers-hide.html
+  - https://1password.com/blog/security-incident-technical-analysis-nov-2026
+  - https://1password.com/blog/update-on-nov-2026-security-incident
+  - https://1password.com/blog/security-incident-root-cause-remediation-nov-2026
+  - https://support.1password.com/secure-remote-password/
+  - https://www.1password.community/announcements-52/update-on-a-security-incident-involving-1password-s-backend-systems-customer-vaults-were-not-affected-and-all-vault-contents-remain-secure-26259/index2.html
+  - https://www.hallattorneys.com/dockets/1password/01-complaint.pdf
+  - https://www.terra.security/blog/1leak-1password-autofill-leak
+  - https://thehackernews.com/2025/08/dom-based-extension-clickjacking.html
+author:
+date: 2026-12-05
+logsource:
+  category: process_creation
+  product: macos
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '/zoom.us.app/Contents/MacOS/zoom.us'
+      - '/zoom.us.app/Contents/MacOS/zoom.usWebContentProcess'
+      - '/Microsoft Teams.app/Contents/MacOS/MSTeams'
+      - '/Microsoft Teams (work or school).app/Contents/MacOS/MSTeams'
+      - '/Webex.app/Contents/MacOS/Webex'
+      - '/Webex Meetings.app/Contents/MacOS/Webex Meetings'
+      - '/Slack.app/Contents/MacOS/Slack'
+      - '/Google Chrome.app/Contents/MacOS/Google Chrome'
+      - '/Safari.app/Contents/MacOS/Safari'
+      - '/Firefox.app/Contents/MacOS/firefox'
+      - '/Brave Browser.app/Contents/MacOS/Brave Browser'
+      - '/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+      - '/Arc.app/Contents/MacOS/Arc'
+      - '/Discord.app/Contents/MacOS/Discord'
+      - '/telegram-desktop.app/Contents/MacOS/telegram-desktop'
+  selection_path:
+    Image|contains:
+      - '/Downloads/'
+      - '/private/var/folders/'
+      - '/private/tmp/'
+      - '/tmp/'
+      - '/Users/Shared/'
+      - '/Library/Application Support/'
+      - '/Public/'
+  selection_exec:
+    Image|endswith:
+      - '.pkg'
+      - '.mpkg'
+      - '.dmg'
+      - '.app/Contents/MacOS/'
+      - '.command'
+      - '.tool'
+      - '.scpt'
+      - '.sh'
+      - '.py'
+      - '.js'
+  selection_gatekeeper_bypass:
+    CommandLine|contains:
+      - 'xattr -d com.apple.quarantine'
+      - 'xattr -c'
+      - 'xattr -r -d com.apple.quarantine'
+      - 'spctl --master-disable'
+      - 'spctl --global-disable'
+      - 'com.apple.security.assessment'
+  selection_lolbins:
+    CommandLine|contains:
+      - 'curl -s'
+      - 'curl -fsSL'
+      - 'curl -k'
+      - 'curl | sh'
+      - 'curl | bash'
+      - '| sh'
+      - '| bash'
+      - 'base64 -D'
+      - 'base64 --decode'
+      - 'osascript -e'
+      - 'osascript -l JavaScript'
+      - 'hdiutil attach'
+      - 'chmod +x'
+      - 'nohup '
+      - 'launchctl load'
+      - 'launchctl bootstrap'
+  selection_clipboard_staging:
+    CommandLine|contains:
+      - 'pbpaste'
+      - 'pbcopy'
+  selection_credential_access:
+    CommandLine|contains:
+      - 'security dump-keychain'
+      - 'security find-generic-password'
+      - 'security find-internet-password'
+      - 'security export'
+      - 'Library/Application Support/Google/Chrome/'
+      - 'Library/Application Support/Firefox/Profiles/'
+      - 'Library/Cookies/'
+      - 'Cookies.binarycookies'
+      - 'Login Data'
+      - '~/Library/Keychains/'
+      - 'Library/Group Containers/2BUA8C4S2C.com.1password'
+      - 'Library/Application Support/1Password'
+  selection_persistence:
+    CommandLine|contains:
+      - 'LaunchAgents'
+      - 'LaunchDaemons'
+      - '~/Library/LaunchAgents'
+      - '/Library/LaunchAgents'
+      - '/Library/LaunchDaemons'
+      - 'osascript -e ''tell application "System Events"'
+      - 'tccutil'
+      - 'screencapture'
+      - 'dscl . -create'
+  condition: selection_parent and selection_path and (selection_exec or selection_gatekeeper_bypass or selection_lolbins) and (selection_credential_access or selection_persistence or selection_lolbins or selection_exec)
+falsepositives:
+  - Employees legitimately joining interviews or onboarding sessions where IT or HR distributes signed and notarised installers through Zoom/Teams/Webex; whitelist by Apple Developer Team ID, code-signing authority, and known SHA-256 hash.
+  - Developer tooling in ~/Downloads or /private/var/folders (e.g., Homebrew, Xcode command-line tools, Python venvs) producing curl, chmod +x, or osascript usage; scope exclusions to approved parent binaries and signed tool paths.
+  - Automated MDM/Jamf provisioning scripts invoking hdiutil, launchctl, or security commands from /tmp or /Library/Application Support; exclude the MDM agent binary and management framework paths.
+  - Browser auto-updaters and vendor agents legitimately dropping .pkg/.dmg payloads in /private/var/folders; exclude signed updater bundles (e.g., com.google.Keystone, com.microsoft.autoupdate).
+  - Legitimate use of `security find-generic-password` / `security dump-keychain` by CI runners, backup software, or password managers; exclude by known signed binary path and service names.
+  - Recommend IT teams enrich alerts with macOS EndpointSecurity / Unified Log data (process ancestry, file quarantine attributes, download URL, signing status) and maintain an allowlist of notarised HR/interview tooling so genuine hiring activity is not suppressed.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1566.002
+  - attack.t1566.001
+  - attack.t1204.002
+  - attack.t1105
+  - attack.t1059.004
+  - attack.t1059.002
+  - attack.t1059.007
+  - attack.t1547.001
+  - attack.t1553.001
+  - attack.t1555.003
+  - attack.t1539
+  - attack.t1078
+  - attack.t1552.001
+  - attack.credential_access
+  - attack.execution
+  - attack.persistence
+  - attack.defense_evasion
+  - attack.t1553.002
+  - attack.t1071.001
+  - attack.t1583.001
