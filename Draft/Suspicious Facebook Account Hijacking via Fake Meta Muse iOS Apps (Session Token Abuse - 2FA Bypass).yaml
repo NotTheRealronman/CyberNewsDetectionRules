@@ -1,0 +1,89 @@
+title: Suspicious Facebook Account Hijacking via Fake Meta Muse iOS Apps (Session Token Abuse / 2FA Bypass)
+id: 
+status: draft
+description: |
+  Detects anomalous authentication and session events against Facebook/Meta SaaS accounts
+  consistent with account takeover performed by trojanized "Meta Muse" style AI apps
+  distributed through the Apple App Store. The malicious apps harvest Facebook session
+  cookies/OAuth tokens after being granted access to the device, then replay those tokens
+  from the attacker's infrastructure to access victim accounts while bypassing 2FA
+  (because the stolen session cookie is already authenticated). Detection focuses on
+  session token reuse across new IP addresses/devices, authorizations granted to
+  unrecognized Facebook-app OAuth clients, and logins that succeed without a matching
+  MFA challenge event.
+references:
+  - https://thehackernews.com/2026/12/five-fake-meta-muse-apps-on-apples-app.html
+  - https://www.axios.com/2026/12/19/meta-muse-ai-ad-targeting-privacy
+  - https://husseinsaleh.com/2026/12/17/fake-meta-muse-ai-apps-steal-facebook-accounts/
+  - https://husseinsaleh.com/fake-meta-apps-tracker/
+  - https://thehackernews.com/2026/05/30000-facebook-accounts-hacked-via.html
+author: 
+date: 2026-12-20
+logsource:
+  category: authentication
+  product: facebook
+  service: login
+detection:
+  selection_ua:
+    user_agent|contains:
+      - 'MetaMuse'
+      - 'MuseAI'
+      - 'Meta Muse'
+      - 'MetaMuse-AI'
+      - 'Muse-AI'
+  selection_success:
+    event.outcome: success
+    event.action:
+      - 'login'
+      - 'session.create'
+      - 'oauth.authorize'
+      - 'token.refresh'
+  selection_token_replay:
+    session.shared_across_ips: true
+    - or session.reused_from_new_device: true
+    - or device.fingerprint_mismatch: true
+  selection_2fa_bypass:
+    event.outcome: success
+    mfa.challenge_initiated: false
+    mfa.prompt_delivered: false
+    - and is_new_device: true
+  filter_official_clients:
+    app.client_id|contains:
+      - 'official_meta_ios'
+      - 'meta_muse_official'
+    src_ip|cidr:
+      - '17.0.0.0/8'
+      - '31.13.0.0/16'
+      - '157.240.0.0/16'
+  timeframe: 15m
+  condition: |
+    selection_success and 
+    (selection_ua or selection_token_replay or selection_2fa_bypass) 
+    and not filter_official_clients
+falsepositives:
+  - Legitimate installations/updates of the official Meta Muse app from verified Meta developer accounts
+  - Users intentionally sharing Facebook sessions across their own trusted devices pending MFA re-verification
+  - Corporate SSO / Meta Business Suite automated integrations that pre-authorize sessions without interactive MFA
+  - Traveling users whose source IP geo changes while keeping a valid session cookie
+  - Recommend IT/SOC teams whitelist by integrating the Meta/Facebook App Store developer-team ID into the filter_official_clients list and enriching detections with device-attestation telemetry (iOS MDM / UEM logs) before suppressing.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1204.002
+  - attack.credential_access
+  - attack.t1539
+  - attack.t1552
+  - attack.defense_evasion
+  - attack.t1550
+  - attack.t1550.004
+  - attack.persistence
+  - attack.t1078
+  - attack.t1078.004
+  - attack.privilege_escalation
+  - attack.t1098.001
+  - attack.collection
+  - attack.t1539
+  - attack.exfiltration
+  - attack.t1567
+  - attack.mobile
+  - attack.t1439
