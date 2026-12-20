@@ -1,0 +1,75 @@
+title: ClickFix Fake CAPTCHA - Browser or Run Dialog Spawning Suspicious PowerShell / mshta Execution
+id:
+status: draft
+description: >
+  Detects ClickFix-style social engineering attacks in which users visiting
+  spoofed or typosquatted news/media sites (e.g., fake Atlantic Council and CBS
+  News domains) are lured through a fake CAPTCHA / "verification" prompt into
+  copying a malicious command to the clipboard and pasting it into the Windows
+  Run dialog or PowerShell. This results in the browser or explorer.exe spawning
+  PowerShell, mshta, or cmd that downloads and executes a RAT/backdoor and
+  establishes communication with C2 infrastructure such as Cavern C2.
+references:
+  - https://thehackernews.com/2026/12/suspected-iranian-hackers-use-fake.html
+  - https://thehackernews.com/2026/11/romulus-clickfix-attacks-deliver-rat.html
+  - https://thehackernews.com/2026/07/iran-linked-hackers-use-new-cavern-c2.html
+author:
+date: 2026-12-15
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\chrome.exe'
+      - '\msedge.exe'
+      - '\firefox.exe'
+      - '\brave.exe'
+      - '\opera.exe'
+      - '\iexplore.exe'
+      - '\explorer.exe'
+  selection_child_image:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\mshta.exe'
+      - '\cmd.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\rundll32.exe'
+  selection_cmdline_indicators:
+    CommandLine|contains:
+      - 'powershell'
+      - 'mshta'
+      - 'Invoke-WebRequest'
+      - 'Invoke-Expression'
+      - 'IEX'
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'DownloadData'
+      - 'FromBase64String'
+      - 'WindowStyle Hidden'
+      - '-w hidden'
+      - '-encodedcommand'
+      - 'http://'
+      - 'https://'
+  selection_runmru_keywords:
+    CommandLine|contains:
+      - 'Win+R'
+      - 'RunMRU'
+      - 'clickfix'
+  condition: selection_parent and selection_child_image and (selection_cmdline_indicators or selection_runmru_keywords)
+falsepositives:
+  - Legitimate IT/DevOps automation invoked from a browser context (e.g., SSO helper, browser extension launching PowerShell)
+  - Administrators using the Run dialog to launch PowerShell or mshta during troubleshooting
+  - Software installers that briefly spawn cmd/powershell from explorer.exe
+  - Recommend whitelisting signed internal automation scripts, known-good PowerShell callers, and allowlisting trusted browser-to-tool flows
+level: high
+tags:
+  - attack.execution
+  - attack.t1204.004
+  - attack.t1059.001
+  - attack.t1105
+  - attack.t1218.005
+  - attack.initial_access
+  - attack.t1566.001
