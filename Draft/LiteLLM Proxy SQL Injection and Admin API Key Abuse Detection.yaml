@@ -1,0 +1,137 @@
+title: LiteLLM Proxy SQL Injection and Admin API Key Abuse Detection
+id: ""
+status: draft
+description: Detects exploitation attempts against LiteLLM Proxy management endpoints involving SQL injection, admin takeover, and API key enumeration or exfiltration associated with CVE-2026-42208 and related LiteLLM proxy vulnerabilities.
+references:
+  - "https://thehackernews.com/2026/12/critical-litellm-proxy-flaws-enable.html"
+  - "https://github.com/BerriAI/litellm/security/advisories/GHSA-6g5v-v6mm-qqfv"
+  - "https://github.com/BerriAI/litellm/security/advisories/GHSA-w3rf-r5cc-8jcg"
+  - "https://github.com/BerriAI/litellm/security/advisories/GHSA-pr9m-xfj5-j534"
+  - "https://github.com/BerriAI/litellm/security/advisories/GHSA-9wxp-g93x-vmcv"
+  - "https://github.com/BerriAI/litellm/security/advisories/GHSA-p8hg-wgxh-3m7x"
+  - "https://github.com/BerriAI/litellm/security/advisories"
+  - "https://thehackernews.com/2026/04/litellm-cve-2026-42208-sql-injection.html"
+  - "https://thehackernews.com/2026/10/litellm-compromised-in-supply-chain.html"
+  - "https://www.vero.security/blog/litellm-api-key-to-rce-on-every-coding-agent"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026-12-01
+logsource:
+  category: webserver
+  product: litellm
+  service: http
+detection:
+  selection_sqli_admin:
+    cs-uri-stem|contains:
+      - "/key/"
+      - "/user/"
+      - "/team/"
+      - "/model/"
+      - "/spend/"
+      - "/global/spend/"
+      - "/v1/"
+    cs-uri-query|contains:
+      - "' OR 1=1"
+      - "' or '1'='1"
+      - "\" OR 1=1"
+      - "UNION SELECT"
+      - "union+select"
+      - "information_schema"
+      - "sqlite_master"
+      - "pg_sleep("
+      - "SLEEP("
+      - "WAITFOR DELAY"
+      - "BENCHMARK("
+      - "EXTRACTVALUE("
+      - "UPDATEXML("
+      - "';--"
+      - "'--"
+  selection_sqli_tooling:
+    cs-user-agent|contains:
+      - "sqlmap"
+      - "nikto"
+      - "nuclei"
+      - "acunetix"
+      - "nessus"
+      - "burpsuite"
+      - "dirbuster"
+      - "gobuster"
+    cs-uri-stem|contains:
+      - "/key/"
+      - "/user/"
+      - "/team/"
+      - "/model/"
+      - "/spend/"
+      - "/global/spend/"
+  selection_key_enum_with_suspicious_ua:
+    cs-method:
+      - "GET"
+      - "POST"
+    cs-uri-stem|contains:
+      - "/key/list"
+      - "/key/info"
+      - "/user/list"
+      - "/user/info"
+      - "/team/list"
+      - "/team/info"
+      - "/model/info"
+      - "/global/spend/logs"
+      - "/spend/logs"
+    cs-user-agent|contains:
+      - "sqlmap"
+      - "curl"
+      - "python-requests"
+      - "go-http-client"
+      - "powershell"
+      - "wget"
+    sc-status:
+      - 200
+      - 201
+      - 202
+  selection_sensitive_key_ops:
+    cs-method:
+      - "POST"
+      - "DELETE"
+      - "PUT"
+      - "PATCH"
+    cs-uri-stem|contains:
+      - "/key/generate"
+      - "/key/update"
+      - "/key/delete"
+      - "/key/regenerate"
+      - "/user/new"
+      - "/user/update"
+      - "/user/delete"
+      - "/team/new"
+      - "/team/update"
+      - "/team/delete"
+      - "/model/new"
+      - "/model/update"
+      - "/model/delete"
+    cs-user-agent|contains:
+      - "sqlmap"
+      - "curl"
+      - "python-requests"
+      - "go-http-client"
+      - "powershell"
+      - "wget"
+    sc-status:
+      - 200
+      - 201
+      - 202
+      - 204
+  condition: selection_sqli_admin or selection_sqli_tooling or selection_key_enum_with_suspicious_ua or selection_sensitive_key_ops
+falsepositives:
+  - Legitimate LiteLLM Proxy administrative activity from trusted management hosts or automation accounts.
+  - Authorized vulnerability scanners and CI/CD pipelines testing LiteLLM Proxy endpoints.
+  - Normal API key, user, team, or model management performed by platform administrators.
+  - Internal health checks or monitoring agents calling LiteLLM management endpoints.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.credential_access
+  - attack.t1552
+  - attack.privilege_escalation
+  - attack.t1078
+  - attack.exfiltration
