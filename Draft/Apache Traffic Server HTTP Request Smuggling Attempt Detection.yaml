@@ -1,0 +1,82 @@
+title: Apache Traffic Server HTTP Request Smuggling Attempt Detection
+id: 
+status: draft
+description: |
+  Detects HTTP request smuggling attempts targeting Apache Traffic Server (ATS).
+  The December 2026 security release patched 39 vulnerabilities including two
+  CVSS 10.0 flaws (CVE-2026 family) related to HTTP request smuggling and
+  HTTP/2 request desynchronization discovered by the AI-assisted "HTTP Terminator"
+  research. Attackers exploit ambiguity between Transfer-Encoding and
+  Content-Length header parsing to desynchronize the front-end proxy
+  (Apache Traffic Server) and the backend origin, enabling request hijacking,
+  cache poisoning, authentication bypass, and WAF evasion. This rule looks for
+  malformed/duplicated/obfuscated Content-Length and Transfer-Encoding headers
+  and known smuggling payload patterns observed in proxy logs.
+references:
+  - https://thehackernews.com/2026/12/apache-traffic-server-patches-39.html
+  - https://trafficserver.apache.org/security-2026-12.html
+  - https://corgea.com/research/apache-traffic-server-december-2026-request-smuggling-39-cves
+  - https://trafficserver.apache.org/security-2026-07.html
+  - https://github.com/apache/trafficserver/commit/fb5a8c8
+  - https://thehackernews.com/2026/08/ai-assisted-http-terminator-finds-novel.html
+  - https://trafficserver.apache.org/downloads.html
+  - https://www.cyber.gc.ca/en/alerts-advisories/apache-software-foundation-security-advisory-av26-1280
+author: 
+date: 2026/12/15
+logsource:
+  category: proxy
+  product: apache
+  service: traffic_server
+detection:
+  selection_suspicious_methods:
+    cs-method:
+      - 'POST'
+      - 'PUT'
+      - 'PATCH'
+      - 'GET'
+      - 'HEAD'
+  selection_cl_te_conflict:
+    cs-headers|contains|all:
+      - 'Content-Length'
+      - 'Transfer-Encoding'
+  selection_duplicate_cl:
+    cs-headers|re: '(?i)(content-length\s*:\s*\d+[\s\S]*){2,}'
+  selection_duplicate_te:
+    cs-headers|re: '(?i)(transfer-encoding\s*:[\s\S]*){2,}'
+  selection_obfuscated_te:
+    cs-headers|re: '(?i)transfer-encoding\s*:\s*(chunked[\s,]+chunked|identity[\s,]+chunked|chunked[\s,]+identity|xchunked|chunked\t)'
+  selection_te_space_before_colon:
+    cs-headers|re: '(?i)transfer-encoding\s+:\s*chunked'
+  selection_smuggling_indicators:
+    cs-headers|contains:
+      - 'Transfer-Encoding: chunked'
+      - 'Transfer-encoding: chunked'
+    cs-headers|re: '(?i)\b(chunked|identity)\b.*\b(chunked|identity)\b'
+  selection_uri_indicators:
+    cs-uri-query|contains:
+      - 'Transfer-Encoding'
+      - 'Content-Length'
+      - '%0d%0aTransfer-Encoding'
+      - '%0d%0aContent-Length'
+  selection_http2_conflict:
+    cs-headers|contains|all:
+      - ':method'
+      - 'transfer-encoding'
+  condition: selection_suspicious_methods and (selection_cl_te_conflict or selection_duplicate_cl or selection_duplicate_te or selection_obfuscated_te or selection_te_space_before_colon or selection_smuggling_indicators or selection_uri_indicators or selection_http2_conflict)
+falsepositives:
+  - Legitimate clients and non-standard SDKs that send duplicate Content-Length headers
+  - Vulnerability scanners and approved penetration-testing traffic in isolated subnets
+  - Load-testing / fuzzing appliances and CI-CD synthetic traffic
+  - Proxy/CDN health checks and internal service meshes that may send unusual header casing
+  - Whitelist trusted source IP ranges of known load balancers, WAF upstreams, and security scanners
+  - Baseline normal Content-Length / Transfer-Encoding combinations per endpoint before tuning
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.defense_evasion
+  - attack.t1211
+  - attack.t1071.001
+  - cve.2026.apache_traffic_server
+  - request_smuggling
+  - http_desync
