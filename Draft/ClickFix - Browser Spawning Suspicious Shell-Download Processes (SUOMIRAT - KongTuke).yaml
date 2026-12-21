@@ -1,0 +1,208 @@
+title: ClickFix - Browser Spawning Suspicious Shell/Download Processes (SUOMIRAT / KongTuke)
+id: 
+status: draft
+description: >
+    Detects ClickFix social engineering activity where victims are tricked into pasting
+    malicious commands into the Windows Run dialog (Win+R) or into fake CAPTCHA prompts
+    rendered by compromised WordPress sites and cloned pages. Covers SUOMIRAT (Rust-based
+    backdoor with worming capabilities) and related KongTuke / Romulus / Mistic / MintLoader
+    ClickFix campaigns that abuse legitimate Windows binaries (PowerShell, mshta, curl,
+    certutil, wscript/cscript) and the Mozilla Firefox binary to download and execute
+    staged payloads, establish persistence, and beacon to rotating C2 infrastructure.
+references:
+    - https://thehackernews.com/2026/12/new-rust-based-suomirat-backdoor-with.html
+    - https://thehackernews.com/2026/11/romulus-clickfix-attacks-deliver-rat.html
+    - https://thehackernews.com/2026/06/new-mistic-backdoor-linked-to-kongtuke.html
+    - https://thehackernews.com/2025/06/wordpress-sites-turned-weapon-how.html
+    - https://www.elastic.co/security-labs/threat-command/suomirat-rust-backdoor-clickfix-kongtuke
+    - https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-08-12-ClickFix-Campaign-Abuses-Mozilla-Firefox-Binary.txt
+    - https://thehackernews.com/2026/07/threatsday-cloud-bucket-hijacking.html#ransomware-tooling-overlap
+    - https://thehackernews.com/2026/03/hive0163-uses-ai-assisted-slopoly.html
+    - https://thehackernews.com/2026/06/operation-endgame-disrupts-socgholish.html
+    - https://kbourdakos.gr/articles/supply-chain-clickfix-rotating-c2-wordpress-backdoor.html
+    - https://thehackernews.com/2025/05/mintsloader-drops-ghostweaver-via.html
+author: 
+date: 2026/12/01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_browser_children:
+        ParentImage|endswith:
+            - '\firefox.exe'
+            - '\chrome.exe'
+            - '\msedge.exe'
+            - '\brave.exe'
+            - '\opera.exe'
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\mshta.exe'
+            - '\cmd.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+        CommandLine|contains:
+            - 'mshta '
+            - 'curl '
+            - 'http://'
+            - 'https://'
+            - 'DownloadString'
+            - 'DownloadFile'
+            - 'Invoke-WebRequest'
+            - 'IEX'
+            - 'iwr '
+            - 'irm '
+            - 'FromBase64String'
+            - 'hidden'
+            - '-w h'
+            - 'Start-Process'
+    selection_rundialog_spawn:
+        ParentImage|endswith: '\explorer.exe'
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\mshta.exe'
+            - '\cmd.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+            - '\curl.exe'
+        CommandLine|contains:
+            - 'http://'
+            - 'https://'
+            - 'mshta '
+            - 'curl '
+            - 'Invoke-WebRequest'
+            - 'IEX'
+            - 'DownloadString'
+            - 'DownloadFile'
+            - 'FromBase64String'
+            - 'Start-Process'
+            - 'hidden'
+    selection_firefox_binary_abuse:
+        Image|endswith:
+            - '\mshta.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\curl.exe'
+            - '\certutil.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+        CommandLine|contains:
+            - 'firefox'
+    selection_mshta_network:
+        Image|endswith: '\mshta.exe'
+        CommandLine|contains:
+            - 'http://'
+            - 'https://'
+            - 'javascript:'
+            - 'vbscript:'
+    selection_curl_download:
+        Image|endswith: '\curl.exe'
+        CommandLine|contains:
+            - 'http://'
+            - 'https://'
+        CommandLine|contains:
+            - '-o'
+            - '-O'
+            - '--output'
+            - '|'
+    selection_certutil_abuse:
+        Image|endswith: '\certutil.exe'
+        CommandLine|contains:
+            - '-urlcache'
+            - '-split'
+            - '-decode'
+            - '-verifyctl'
+    selection_powershell_clickfix_chain:
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        CommandLine|contains:
+            - 'http://'
+            - 'https://'
+        CommandLine|contains:
+            - 'DownloadString'
+            - 'DownloadFile'
+            - 'Invoke-WebRequest'
+            - 'Invoke-Expression'
+            - 'IEX'
+            - 'irm '
+            - 'iwr '
+            - 'FromBase64String'
+            - 'hidden'
+            - 'Bypass'
+            - 'Start-Process'
+    selection_persistence_runkey:
+        Image|endswith: '\reg.exe'
+        CommandLine|contains|all:
+            - 'add'
+            - '\Run'
+        CommandLine|contains:
+            - 'HKCU'
+            - 'HKLM'
+            - 'CurrentVersion\Run'
+            - 'CurrentVersion\RunOnce'
+    selection_persistence_schtask:
+        Image|endswith: '\schtasks.exe'
+        CommandLine|contains: '/create'
+        CommandLine|contains:
+            - 'powershell'
+            - 'mshta'
+            - 'cmd.exe'
+            - 'wscript'
+            - 'cscript'
+            - 'http'
+            - 'AppData'
+            - 'Temp'
+    selection_worm_spread:
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\cmd.exe'
+            - '\robocopy.exe'
+            - '\xcopy.exe'
+        CommandLine|contains:
+            - '\\\\'
+            - 'ADMIN$'
+            - 'C$'
+        CommandLine|contains:
+            - 'copy'
+            - 'Start-Process'
+            - 'Invoke-Command'
+            - 'systeminfo'
+    condition: 1 of selection_*
+falsepositives:
+    - Legitimate administrator scripts launched from browsers via custom protocols (rare)
+    - Software updaters or parent-child chains where chrome.exe / msedge.exe spawns curl.exe intentionally
+    - IT automation or RMM tooling using PowerShell + curl/certutil from explorer.exe
+    - Legitimate scheduled task creation referencing cmd.exe or powershell.exe by system management agents
+    - Gaming launchers or installers spawning PowerShell under explorer.exe
+    - Enterprise vulnerability scanners using certutil or curl
+    Note: Advise IT teams to validate the full command line, parent process lineage, user context, and destination domain before whitelisting. Consider excluding signed management tools, known EDR/RMM agents, and approved software installers.
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.t1059.003
+    - attack.t1218.005
+    - attack.t1105
+    - attack.t1204.002
+    - attack.initial_access
+    - attack.t1566.001
+    - attack.t1566.002
+    - attack.t1189
+    - attack.persistence
+    - attack.t1547.001
+    - attack.t1053.005
+    - attack.command_and_control
+    - attack.t1071.001
+    - attack.t1102
+    - attack.defense_evasion
+    - attack.t1140
+    - attack.t1027
+    - attack.lateral_movement
+    - attack.t1570
+    - attack.t1210
+    - attack.malware
+    - attack.suomirat
+    - attack.kongtuke
