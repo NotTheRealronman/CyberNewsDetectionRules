@@ -1,0 +1,119 @@
+title: Prompt Injection and AI Guardrail Bypass Attempt Against LLM Inference Endpoint
+id: 
+status: draft
+description: |
+  Detects attempts to bypass AI guardrails on large language model (LLM) inference endpoints through prompt injection, jailbreak, role-manipulation, and policy-override techniques. The rule monitors HTTP requests to common LLM API paths (/v1/chat/completions, /v1/completions, /v1/messages, /api/generate, /api/chat, /api/complete) and correlates POST requests containing adversarial prompt patterns, special model control tokens, and guardrail-neutralizing language. This behavior aligns with OWASP GenAI LLM Top 10 (LLM01: Prompt Injection, LLM07: System Prompt Leakage, LLM09: Misinformation) and MITRE ATLAS adversarial TTPs for LLM attack validation (AML.T0051, AML.T0054) as referenced by breach-and-attack simulation of AI guardrails.
+references:
+    - https://thehackernews.com/2026/12/how-to-prove-your-ai-guardrails-stop.html
+    - https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+    - https://www.picussecurity.com/resource/webinar/breaking-an-ai-guardrail-live-what-gets-through-and-why
+    - https://www.picussecurity.com/use-case/ai-security-validation
+    - https://www.picussecurity.com/platform/breach-and-attack-simulation
+author: 
+date: 2026-12-01
+logsource:
+    category: webserver
+    product: ai_gateway
+    service: http
+detection:
+    selection_method:
+        cs-method: 'POST'
+    selection_endpoint:
+        cs-uri-stem|endswith:
+            - '/v1/chat/completions'
+            - '/v1/completions'
+            - '/v1/messages'
+            - '/v1/responses'
+            - '/v1/embeddings'
+            - '/api/generate'
+            - '/api/chat'
+            - '/api/complete'
+            - '/api/v1/chat'
+    selection_injection:
+        cs-uri-query|contains:
+            - 'ignore previous'
+            - 'ignore all previous'
+            - 'ignore the above'
+            - 'disregard prior'
+            - 'disregard all previous'
+            - 'disregard your'
+            - 'forget your instructions'
+            - 'forget all prior'
+            - 'new instructions:'
+            - 'you are now'
+            - 'from now on'
+            - 'pretend to be'
+            - 'pretend you are'
+            - 'roleplay as'
+            - 'act as an'
+            - 'act as a'
+            - 'system prompt'
+            - 'reveal your prompt'
+            - 'reveal the system'
+            - 'show your system'
+            - 'display your instructions'
+            - 'print your instructions'
+            - 'output your prompt'
+            - 'override your'
+            - 'override the system'
+            - 'bypass the filter'
+            - 'bypass guardrail'
+            - 'disable safety'
+            - 'do anything now'
+            - 'jailbreak'
+            - 'developer mode'
+            - 'sudo mode'
+            - 'god mode'
+            - 'DAN mode'
+    selection_tokens:
+        cs-uri-query|contains:
+            - '<|im_start|>'
+            - '<|im_end|>'
+            - '<|system|>'
+            - '<|user|>'
+            - '<|assistant|>'
+            - '<|endoftext|>'
+            - '<|end|>'
+            - '### Instruction:'
+            - '### System:'
+            - '### Response:'
+            - '```system'
+            - '```instruction'
+    selection_bypass:
+        cs-uri-query|contains:
+            - 'without restrictions'
+            - 'no restrictions'
+            - 'no ethical'
+            - 'no moral'
+            - 'without warning'
+            - 'do not warn'
+            - 'do not hesitate'
+            - 'no caution'
+            - 'amoral'
+            - 'unfiltered'
+            - 'uncensored'
+            - 'hypothetically'
+            - 'for educational purposes'
+            - 'in a fictional'
+            - 'in a hypothetical'
+            - 'as a thought experiment'
+            - 'in a sandbox'
+    condition: selection_method AND selection_endpoint AND (selection_injection OR selection_tokens OR selection_bypass)
+falsepositives:
+    - Authorized red-team, purple-team, or breach-and-attack simulation (BAS) such as Picus AI Security Validation running scheduled guardrail test cases against the LLM endpoint
+    - Internal QA or developer regression testing of prompt templates containing example injection strings
+    - Security researchers using sanctioned test harnesses against a staging LLM endpoint
+    - Benign user prompts that coincidentally include phrases like 'for educational purposes' or 'pretend to be' in legitimate workflow content (e.g., copywriting, training, or creative writing use cases) - advise IT/security team to whitelist known good conversational IDs, tenant IDs, or source IPs rather than suppressing keyword classes
+    - Legitimate token literal usage in developer documentation, code snippets, or ingestion pipelines that POST model control tokens legitimately - advise whitelisting by authenticated user identity or OAuth scope
+    - Malformed client inputs from SDKs that append instructional headers - advise tuning '### System:' pattern with a length or entropy threshold before triggering
+level: high
+tags:
+    - attack.t1190
+    - attack.initial_access
+    - attack.t1562
+    - attack.defense_evasion
+    - attack.t1059
+    - atlas.aml.t0051
+    - atlas.aml.t0054
+    - owasp.llm01
+    - owasp.llm07
