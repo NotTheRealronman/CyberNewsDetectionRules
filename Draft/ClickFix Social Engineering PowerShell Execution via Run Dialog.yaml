@@ -1,0 +1,63 @@
+title: ClickFix Social Engineering PowerShell Execution via Run Dialog
+id:
+status: draft
+description: Detects ClickFix-style social engineering attacks where fake CAPTCHA/verification prompts on fake news-themed sites (impersonating Atlantic Council and CBS News) trick users into pasting PowerShell commands into the Windows Run dialog (Win+R) to download and execute malicious payloads. This activity is associated with suspected Iranian threat actors delivering backdoors and RATs.
+references:
+  - https://thehackernews.com/2026/12/suspected-iranian-hackers-use-fake.html
+  - https://thehackernews.com/2026/11/romulus-clickfix-attacks-deliver-rat.html
+  - https://thehackernews.com/2026/07/iran-linked-hackers-use-new-cavern-c2.html
+author:
+date: 2026/12/02
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\explorer.exe'
+      - '\rundll32.exe'
+  selection_image:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\mshta.exe'
+      - '\conhost.exe'
+  selection_suspicious_cmd:
+    CommandLine|contains:
+      - 'irm '
+      - 'Invoke-RestMethod'
+      - 'Invoke-WebRequest'
+      - 'DownloadString'
+      - 'iex'
+      - 'Invoke-Expression'
+      - 'curl '
+      - 'wget '
+      - 'http://'
+      - 'https://'
+  selection_hidden_flags:
+    CommandLine|contains:
+      - '-w hidden'
+      - '-windowstyle hidden'
+      - '-nop'
+      - '-noprofile'
+      - '-w h'
+      - '-enc '
+      - '-encodedcommand'
+  condition: selection_parent and selection_image and selection_suspicious_cmd and selection_hidden_flags
+falsepositives:
+  - Legitimate administrator or developer scripts manually invoked via Run dialog
+  - Software deployment and IT automation tools
+  - User-initiated PowerShell for troubleshooting
+  - Please advise IT teams to whitelist known legitimate administrative scripts and baseline typical explorer-spawned PowerShell usage
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1204.002
+  - attack.t1566.001
+  - attack.t1105
+  - attack.defense_evasion
+  - attack.t1140
+  - attack.initial_access
