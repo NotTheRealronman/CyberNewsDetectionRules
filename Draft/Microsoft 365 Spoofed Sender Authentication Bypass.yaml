@@ -1,0 +1,54 @@
+title: Microsoft 365 Spoofed Sender Authentication Bypass
+id: ""
+status: draft
+description: Detects inbound Microsoft 365 email messages that impersonate Microsoft 365 or Office 365 domains or display names and fail SPF, DKIM, DMARC, or composite authentication, consistent with a Microsoft 365 spoofing flaw.
+references:
+  - https://thehackernews.com/2026/12/microsoft-365-flaw-let-attackers-spoof.html
+  - https://thehackernews.com/2026/12/recap-wechat-0-click-microsoft-365.html
+author: ""
+date: 2026/05/07
+logsource:
+  category: email
+  product: m365
+  service: message_trace
+detection:
+  selection_auth_fail:
+    Authentication|contains:
+      - 'spf=fail'
+      - 'dkim=fail'
+      - 'dmarc=fail'
+      - 'compauth=fail'
+  selection_microsoft_domain:
+    SenderFromDomain|endswith:
+      - 'microsoft.com'
+      - 'office365.com'
+      - 'microsoftonline.com'
+      - 'outlook.com'
+      - 'onmicrosoft.com'
+  selection_microsoft_display:
+    SenderDisplayName|contains:
+      - 'Microsoft'
+      - 'Office 365'
+      - 'Microsoft 365'
+      - 'Microsoft Online'
+  selection_subject:
+    Subject|contains:
+      - 'Password'
+      - 'Security'
+      - 'Verify'
+      - 'Sign in'
+      - 'MFA'
+      - 'Passcode'
+      - 'Account'
+  condition: (selection_auth_fail and selection_microsoft_domain) or (selection_auth_fail and selection_microsoft_display and selection_subject)
+falsepositives:
+  - Legitimate Microsoft notifications relayed through third-party services that fail SPF, DKIM, or DMARC
+  - Authorized partner domains using Microsoft-like display names
+  - Internal mail-flow tests or phishing simulation campaigns
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1566.001
+  - attack.t1566.002
+  - attack.t1036
+  - attack.t1585.002
