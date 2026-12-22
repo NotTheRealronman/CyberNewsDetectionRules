@@ -1,0 +1,81 @@
+title: Suspicious AI Agent Skill-Induced Process Execution on Windows
+id: ""
+status: draft
+description: Detects Windows process creation where AI coding/agent processes spawn suspicious command interpreters or download/execute utilities associated with fake AI agent skills from skills.sh rankings delivering Windows infostealer payloads.
+references:
+  - "https://thehackernews.com/2026/12/nearly-5000-fake-ai-agent-skills-flood.html"
+  - "https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"
+  - "https://thehackernews.com/2026/06/fake-ai-agent-skill-passed-security.html"
+  - "https://thehackernews.com/2026/12/weekly-recap-exchange-0-day-iphone.html"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_agent_parent:
+    ParentImage|endswith:
+      - '\node.exe'
+      - '\python.exe'
+      - '\python3.exe'
+      - '\code.exe'
+      - '\cursor.exe'
+      - '\windsurf.exe'
+      - '\claude.exe'
+      - '\ChatGPT.exe'
+      - '\npm.exe'
+      - '\npx.exe'
+  selection_suspicious_cmd:
+    CommandLine|contains:
+      - 'powershell'
+      - 'pwsh'
+      - 'cmd.exe /c'
+      - 'cmd /c'
+      - 'curl '
+      - 'wget '
+      - 'certutil'
+      - 'bitsadmin'
+      - 'Invoke-WebRequest'
+      - 'Invoke-Expression'
+      - 'IEX'
+      - 'DownloadString'
+      - 'FromBase64String'
+      - 'Start-Process'
+      - 'schtasks'
+      - 'reg add'
+      - 'AppData\Roaming'
+      - 'AppData\Local\Temp'
+      - 'skills.sh'
+  selection_temp_exec:
+    Image|contains:
+      - '\AppData\Local\Temp\'
+      - '\AppData\Roaming\'
+      - '\Downloads\'
+    Image|endswith:
+      - '.exe'
+  filter_legit:
+    CommandLine|contains:
+      - 'npm install'
+      - 'npm run'
+      - 'yarn '
+      - 'pnpm '
+      - 'pip install'
+      - 'python -m'
+  condition: selection_agent_parent and (selection_suspicious_cmd or selection_temp_exec) and not filter_legit
+falsepositives:
+  - Legitimate AI coding agents invoking package managers or build scripts from trusted repositories.
+  - Developer automation running PowerShell, curl, or temporary executables during normal build/debug workflows.
+  - Authorized scripts downloaded from skills.sh by known internal users.
+  - Exclude known signed agent binaries and allowlisted skill repositories; validate commands against change tickets before whitelisting.
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1059.003
+  - attack.t1105
+  - attack.t1204.002
+  - attack.t1547.001
+  - attack.credential_access
+  - attack.t1555
