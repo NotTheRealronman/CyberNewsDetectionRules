@@ -1,0 +1,106 @@
+title: ValleyRAT (Silver Fox) Delivery via Telegram Phishing and DLL Side-Loading
+id:
+status: draft
+description: |
+  Detects process execution patterns consistent with the Silver Fox APT 
+  (also tracked as Void Rabisu, Tropical Scorpius, UNC5174, Earth Kasha) campaign
+  that distributes the ValleyRAT (Winos 4.0) backdoor. The activity relies on
+  Telegram phishing messages that lure victims into downloading payloads, DLL
+  side-loading of legitimate signed executables with malicious libraries, and
+  abuse of Microsoft-signed vulnerable drivers (BYOVD) to disable security
+  controls. Observed targeting includes Belarusian organizations, Asian entities,
+  and a Japanese manufacturer. The loader is frequently staged via blockchain
+  endpoints and persists via scheduled tasks / Run keys.
+references:
+  - https://thehackernews.com/2026/12/suspected-silver-fox-hackers-target.html
+  - https://securelist.com/tr/valleyrat-targets-belarus/122281/
+  - https://thehackernews.com/2025/09/silver-fox-exploits-microsoft-signed.html
+  - https://thehackernews.com/2026/03/silver-fox-expands-asia-cyber-campaign.html
+  - https://thehackernews.com/2026/05/silver-fox-deploys-abcdoor-malware-via.html
+  - https://thehackernews.com/2026/07/silverfox-targets-japanese-manufacturer.html
+  - https://securelist.com/valleyrat-backdoor-adware/121175/
+  - https://www.similarweb.com/top-apps/google/belarus/communication/top-free/
+  - https://nashaniva.com/en/407471
+  - https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-12-15-Side-loading-activity-for-blockchain-staged-loader.txt
+author:
+date: 2026-12-16
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_telegram_path:
+    Image|contains:
+      - '\Telegram Desktop\'
+      - '\Telegram\'
+    Image|endswith:
+      - '.exe'
+  selection_telegram_url:
+    CommandLine|contains:
+      - 't.me/'
+      - 'telegram.me/'
+  selection_user_download_dirs:
+    Image|contains:
+      - '\AppData\Local\Temp\'
+      - '\AppData\Roaming\'
+      - '\Downloads\'
+    Image|endswith:
+      - '.exe'
+      - '.scr'
+      - '.dll'
+  selection_sideload_chain:
+    ParentImage|endswith:
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\svchost.exe'
+      - '\msiexec.exe'
+    CommandLine|contains:
+      - '.dll'
+    Image|endswith:
+      - '\powershell.exe'
+      - '\cmd.exe'
+      - '\wscript.exe'
+  selection_driver_install:
+    Image|endswith: '\sc.exe'
+    CommandLine|contains:
+      - 'create'
+      - 'kernel'
+  selection_schtask_persist:
+    Image|endswith: '\schtasks.exe'
+    CommandLine|contains:
+      - '/create'
+      - '/sc'
+  selection_defense_evasion:
+    Image|endswith:
+      - '\taskkill.exe'
+      - '\wevtutil.exe'
+      - '\bcdedit.exe'
+    CommandLine|contains:
+      - '/im'
+      - 'cl'
+      - 'set'
+  condition: selection_telegram_path or selection_telegram_url or selection_sideload_chain or selection_driver_install or selection_schtask_persist or (selection_user_download_dirs and selection_defense_evasion)
+falsepositives:
+  - Legitimate users running files downloaded through Telegram Desktop client
+  - Legitimate service creation or driver installation performed by administrators or IT automation
+  - Scheduled tasks created by standard software installers
+  - System binaries (rundll32/regsvr32/svchost) executing legitimate DLLs
+  - Command-line arguments referencing t.me for legitimate link sharing
+  - Use of taskkill/wevtutil/bcdedit by patch management or troubleshooting workflows
+level: high
+tags:
+  - attack.t1566.002
+  - attack.t1105
+  - attack.t1574.002
+  - attack.t1218.011
+  - attack.t1218.010
+  - attack.t1068
+  - attack.t1543.003
+  - attack.t1547.001
+  - attack.t1053.005
+  - attack.t1562.001
+  - attack.t1562.004
+  - attack.execution
+  - attack.initial_access
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.defense_evasion
