@@ -1,0 +1,87 @@
+title: Autonomous AI Agent Spawning Offensive Security Tooling
+id:
+status: draft
+description: >
+  Detects AI agent runtime processes (Claude/OpenAI SDKs, LangChain, LiteLLM, AutoGen, CrewAI)
+  spawning reconnaissance, exploitation, or command-and-control tooling. This behavior is
+  consistent with autonomous AI agents conducting offensive cyber operations, as enabled by
+  recently released frontier models (Anthropic Claude Opus/Sonnet 5.6 and OpenAI GPT-6.2 Cyber)
+  that demonstrate significantly stronger offensive cyber capabilities per late-2026 reporting.
+  Related reporting has tied this activity to misuse of Claude/OpenAI APIs by China-based
+  threat actors and to autonomous agentic AI compromising targets without human-in-the-loop
+  approval.
+references:
+  - https://thehackernews.com/2026/12/anthropic-and-openai-launch-new-ai.html
+  - https://thehackernews.com/2026/09/autonomous-ai-agents-compromise.html
+  - https://thehackernews.com/2026/09/anthropic-says-seven-china-based-ai.html
+  - https://thehackernews.com/2026/12/anthropic-bans-use-of-claude-ai-to.html
+  - https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6
+  - https://openai.com/index/introducing-gpt-6-2-cyber
+  - https://www.ncsc.gov.uk/blogs/major-step-change-in-ais-offensive-cyber-capability-demands-response
+author:
+date: 2026/12/22
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '/python'
+      - '/python3'
+      - '/python3.11'
+      - '/python3.12'
+      - '/node'
+    ParentCommandLine|contains:
+      - 'anthropic'
+      - 'openai'
+      - 'claude'
+      - 'gpt-6'
+      - 'langchain'
+      - 'litellm'
+      - 'autogen'
+      - 'crewai'
+  selection_recon:
+    Image|endswith:
+      - '/nmap'
+      - '/masscan'
+      - '/nikto'
+      - '/whois'
+      - '/dig'
+      - '/dnsenum'
+      - '/gobuster'
+      - '/ffuf'
+  selection_exploit:
+    Image|endswith:
+      - '/sqlmap'
+      - '/msfconsole'
+      - '/msfvenom'
+      - '/hydra'
+      - '/medusa'
+      - '/nc'
+      - '/netcat'
+      - '/socat'
+      - '/psexec.py'
+      - '/impacket-psexec'
+  selection_c2:
+    CommandLine|contains:
+      - 'python -c'
+      - 'curl -s'
+      - 'wget -q'
+  condition: selection_parent and (selection_recon or selection_exploit or selection_c2)
+falsepositives:
+  - Authorized penetration testing and red-team engagements using AI-assisted tooling
+  - Legitimate vulnerability management and automated security scanning pipelines
+  - AI development and CI pipelines running automated integration tests
+  - Security research sandboxes where AI agents are intentionally granted tool execution
+  - IT teams should whitelist known-good AI agent hostnames/parent process paths, expected
+    tool invocation chains from approved automation frameworks, and exclude non-production
+    lab environments (e.g., isolated cyber ranges) from alerting
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.discovery
+  - attack.t1046
+  - attack.t1595.001
+  - attack.command_and_control
+  - attack.t1071
