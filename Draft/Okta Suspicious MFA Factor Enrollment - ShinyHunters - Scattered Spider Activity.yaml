@@ -1,0 +1,72 @@
+title: Okta Suspicious MFA Factor Enrollment - ShinyHunters / Scattered Spider Activity
+id:
+status: draft
+description: >
+  Detects successful MFA authenticator enrollment, modification, deactivation, or reset
+  events in Okta that are consistent with ShinyHunters / Scattered Spider (TeampCP)
+  social engineering operations. The threat actors vish or phish employees to convince
+  them to hand over credentials and enroll attacker-controlled MFA authenticators,
+  allowing persistent access to SaaS tenants such as Okta, Salesforce, and AWS SSO.
+references:
+  - https://thehackernews.com/2026/12/us-unseals-shinyhunters-indictment-over.html
+  - https://www.justice.gov/opa/pr/two-members-shinyhunters-hacking-group-and-founders-breachforums-indicted
+  - https://thehackernews.com/2026/11/okta-links-shinyhunters-associated.html
+  - https://thehackernews.com/2021/08/researchers-detail-modus-operandi-of.html
+  - https://thehackernews.com/2022/04/fbi-europol-seize-raidforums-hacker.html
+  - https://thehackernews.com/2025/11/a-cybercrime-merger-like-no-other.html
+  - https://krebsonsecurity.com/2026/12/alleged-shinyhunters-members-indicted-as-murder-for-hire-details-emerge/
+  - https://www.justice.gov/usao-wdwa/pr/member-notorious-international-hacking-crew-sentenced-prison
+  - https://thehackernews.com/2026/09/dutch-police-arrest-24-year-old.html
+  - https://thehackernews.com/2026/12/shinyhunters-suspect-accused-of.html
+  - https://www.rtl.nl/nieuws/binnenland/artikel/5671788/pepijn-shinyhunters-pro-forma-zitting-rechtbank
+  - https://www.wired.com/story/an-undercover-google-analyst-infiltrated-a-notorious-supply-chain-hacking-gang/
+  - https://thehackernews.com/2026/05/hackers-used-ai-to-develop-first-known.html
+  - https://flare.io/learn/resources/blog/teampcp-software-supply-chain-attacks
+  - https://thehackernews.com/2026/08/alleged-teampcp-hackers-charged-in.html
+author:
+date: 2026/12/15
+logsource:
+  product: okta
+  service: okta
+detection:
+  selection_event:
+    eventType:
+      - 'user.mfa.factor.activate'
+      - 'user.mfa.factor.update'
+      - 'user.mfa.factor.deactivate'
+      - 'user.mfa.factor.reset_all'
+      - 'user.mfa.attempt_bypass'
+      - 'user.account.update_password'
+  selection_success:
+    outcome:
+      result: 'SUCCESS'
+  filter_trusted_actor:
+    actor:
+      alternateId:
+        - 'system@okta.com'
+      displayName:
+        - 'Okta System'
+  filter_known_admin_asn:
+    securityContext:
+      isProxy: 'false'
+  condition: selection_event and selection_success and not filter_trusted_actor
+falsepositives:
+  - Legitimate MFA authenticator additions, resets, or updates performed by users during
+    self-service onboarding or password-reset workflows.
+  - IT / security administrators legitimately managing user factors from corporate
+    network ranges.
+  - Users rotating devices (lost phone, upgrade) from within expected geography.
+  - Recommend the IT team whitelist the following to reduce noise:
+    * Okta admin console source IP ranges (corporate egress / VDI ranges)
+    * Internal helpdesk ticketing events where an MFA reset is pre-approved
+    * Users on trusted known devices (Okta "Known Device" device_context flag)
+    * Seasoned admin accounts flagged as isAdmin = true
+level: high
+tags:
+  - attack.persistence
+  - attack.t1556.006
+  - attack.t1566
+  - attack.t1566.004
+  - attack.initial_access
+  - attack.credential_access
+  - attack.t1078
