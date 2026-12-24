@@ -1,0 +1,103 @@
+title: Grafana SQL Expressions Arbitrary Code Execution via Viewer Role
+id: ""
+status: draft
+description: >-
+  Detects potential exploitation of CVE-2026-142621 in Grafana where a low-privileged
+  Viewer or anonymously authenticated user abuses SQL Expressions in dashboard,
+  query, snapshot, or expression API requests to execute arbitrary SQL or operating
+  system commands. The rule looks for Grafana query/save endpoints combined with
+  SQL expression markers and high-risk SQL or command execution keywords, as well as
+  suspicious changes enabling anonymous authentication or SQL Expressions feature
+  toggles.
+references:
+  - https://thehackernews.com/2026/12/grafana-patches-critical-sql.html
+  - https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/
+  - https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/anonymous-auth/
+  - https://grafana.com/docs/grafana/latest/visualizations/dashboards/share-dashboards-panels/shared-dashboards/
+  - https://github.com/cisagov/vulnrichment/blob/develop/2026/142xxx/CVE-2026-142621.json
+  - https://grafana.com/security/security-advisories/cve-2026-142621/
+  - https://grafana.com/docs/grafana/latest/upgrade-guide/when-to-upgrade/
+  - https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/feature-toggles/
+  - https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/
+  - https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/query-transform-data/sql-expressions/
+  - https://grafana.com/security/security-advisories/cve-2026-107509/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026/05/09
+logsource:
+  category: application
+  product: grafana
+  service: audit
+detection:
+  selection_grafana_query_endpoint:
+    requestMethod:
+      - POST
+      - PUT
+    requestURI|contains:
+      - '/api/ds/query'
+      - '/api/query'
+      - '/api/expr'
+      - '/api/dashboards/db'
+      - '/api/snapshots'
+  selection_sql_expression:
+    body|contains:
+      - '"queryType":"sql"'
+      - '"queryType": "sql"'
+      - '"type":"sql"'
+      - '"type": "sql"'
+      - 'sqlExpressions'
+      - 'SQL Expressions'
+  selection_suspicious_sql:
+    body|contains:
+      - 'load_extension'
+      - 'ATTACH DATABASE'
+      - 'writefile'
+      - 'readfile'
+      - 'xp_cmdshell'
+      - 'COPY TO PROGRAM'
+      - 'COPY FROM PROGRAM'
+      - 'INTO OUTFILE'
+      - 'INTO DUMPFILE'
+      - 'pg_read_file'
+      - 'pg_write_file'
+      - 'pg_execute_server_program'
+      - 'lo_import'
+      - 'lo_export'
+      - 'dblink'
+      - 'CREATE EXTENSION'
+      - 'ALTER SYSTEM'
+      - '; SELECT'
+      - '; --'
+      - '$(command)'
+      - '|sh'
+      - '/bin/sh'
+      - 'cmd.exe'
+      - 'powershell'
+  selection_config_abuse:
+    requestURI|contains:
+      - '/api/admin/settings'
+      - '/api/frontend/settings'
+      - '/api/org/preferences'
+    body|contains:
+      - 'auth.anonymous'
+      - 'sqlExpressions'
+      - 'feature_toggles'
+      - 'enabled = true'
+  condition: >-
+    (selection_grafana_query_endpoint and selection_sql_expression and
+    selection_suspicious_sql) or selection_config_abuse
+falsepositives:
+  - Legitimate dashboard or panel authors using approved SQL Expressions with functions such as readfile, writefile, dblink, COPY, or CREATE EXTENSION.
+  - Authorized Grafana administrators toggling anonymous authentication, SQL Expressions, or feature toggles during maintenance or testing.
+  - Security testing, upgrade validation, or plugin troubleshooting performed from known administrator accounts and source IPs.
+  - Automated dashboards, alerts, or reporting jobs that legitimately submit SQL expression queries.
+  - Whitelist trusted Grafana user accounts, viewer-role exceptions, dashboard UIDs, source IPs, and expected SQL expression patterns after review.
+level: critical
+tags:
+  - attack.t1190
+  - attack.t1059
+  - attack.t1059.004
+  - attack.t1059.001
+  - cve.2026-142621
+  - grafana
+  - sql_expressions
