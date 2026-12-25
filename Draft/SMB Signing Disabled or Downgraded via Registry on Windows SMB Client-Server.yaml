@@ -1,0 +1,39 @@
+title: SMB Signing Disabled or Downgraded via Registry on Windows SMB Client/Server
+id: ""
+status: draft
+description: Detects registry modifications that disable or downgrade SMB signing by setting RequireSecuritySignature or EnableSecuritySignature to 0 on Windows SMB server/client parameters. This behavior is relevant to CVE-2026-126983 / Microsoft ADV260003, an unpatched SMB signing bypass affecting Windows 11 and Windows Server that can enable SMB relay, downgrade, and lateral movement activity.
+references:
+  - https://thehackernews.com/2026/12/microsoft-warns-of-unpatched-smb-flaw.html
+  - https://msrc.microsoft.com/update-guide/vulnerability/ADV260003
+  - https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing
+  - https://lists.samba.org/archive/samba-announce/2026/000742.html
+  - https://www.samba.org/samba/security/CVE-2026-126983.html
+author: ""
+date: 2026/05/07
+logsource:
+  category: registry
+  product: windows
+detection:
+  selection_smb_signing_registry:
+    TargetObject|contains:
+      - '\Services\LanmanServer\Parameters\RequireSecuritySignature'
+      - '\Services\LanmanServer\Parameters\EnableSecuritySignature'
+      - '\Services\LanmanWorkstation\Parameters\RequireSecuritySignature'
+      - '\Services\LanmanWorkstation\Parameters\EnableSecuritySignature'
+    Details|contains:
+      - 'DWORD (0x00000000)'
+      - '0x00000000'
+      - '00000000'
+  condition: selection_smb_signing_registry
+falsepositives:
+  - Authorized SMB signing hardening, troubleshooting, or rollback performed by administrators.
+  - Group Policy, configuration management, or endpoint automation changing SMB signing settings.
+  - Backup or inventory scripts modifying SMB client/server parameters.
+  - Exclude or allow-list documented management accounts, hosts, and change windows after validation.
+level: high
+tags:
+  - attack.defense_evasion
+  - attack.lateral_movement
+  - attack.t1562.001
+  - attack.t1021.002
+  - attack.t1557.001
