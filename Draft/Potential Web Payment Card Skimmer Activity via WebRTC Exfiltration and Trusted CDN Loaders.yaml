@@ -1,0 +1,78 @@
+title: Potential Web Payment Card Skimmer Activity via WebRTC Exfiltration and Trusted CDN Loaders
+id: 
+status: draft
+description: |
+  Detects potential Magecart-style card skimming activity targeting online payment and checkout pages.
+  Research from the "PartyLine"/Papercut campaign and related WebRTC Magecart campaigns shows threat actors
+  injecting skimmer loaders into trusted third-party scripts (UserWay accessibility widget, jsDelivr, Lowe's CDN,
+  QuickFetch supply chain) to harvest payment card data from checkout flows and exfiltrate it via WebRTC data
+  channels (STUN/TURN) or obfuscated POST requests to attacker-controlled infrastructure, bypassing Content
+  Security Policy (CSP). This rule correlates suspicious checkout-flow POST traffic, WebRTC signaling indicators,
+  and lookups of abused CDN domains observed during the campaign.
+references:
+  - https://thehackernews.com/2026/12/hackers-plant-card-skimming-loaders-on.html
+  - https://guard.io/labs/partyline---the-card-skimming-crew-behind-papercut-on-300-payment-pages
+  - https://blog.report-uri.com/magecart-supply-chain-attack-userway-accessibility-widget-compromised/
+  - https://sourcedefense.com/resources/sd-research/card-skimmer-on-spectrums-checkout-used-webrtc-to-steal-payment-data/
+  - https://thehackernews.com/2026/03/webrtc-skimmer-bypasses-csp-to-steal.html
+  - https://thehackernews.com/2026/12/hackers-abuse-jsdelivr-and-lowes-cdns.html
+  - https://sourcedefense.com/resources/sd-research/one-attacker-toolkit-four-third-party-providers-inside-a-webrtc-magecart-campaign/
+  - https://sourcedefense.com/resources/300000-websites-trusted-one-widget-an-attacker-turned-it-into-a-card-skimmer/
+  - https://sansec.io/research/quickfetch-supply-chain-attacks
+  - https://blog.report-uri.com/over-a-million-loads-the-payment-card-skimmers-hiding-on-jsdelivr/
+author: 
+date: 2026/12/10
+logsource:
+  category: proxy
+  product: generic
+  service: http
+detection:
+  selection_post:
+    cs-method: 'POST'
+  selection_checkout_path:
+    cs-uri-stem|contains:
+      - '/checkout'
+      - '/payment'
+      - '/billing'
+      - '/cart'
+      - '/secure-payment'
+  selection_webrtc_indicators:
+    cs-uri-query|contains:
+      - 'stun:'
+      - 'turn:'
+      - 'turns:'
+      - 'webrtc'
+      - 'data-channel'
+  selection_skimmer_ua:
+    cs-user-agent|contains:
+      - 'QuickFetch'
+      - 'Papercut'
+      - 'PartyLine'
+  selection_cdn_abuse:
+    cs-host|contains:
+      - 'jsdelivr.net'
+      - 'lowes.com'
+      - 'userway.org'
+  selection_exfil_query_pattern:
+    cs-uri-query|re: '(?i)(card|ccnum|pan|cvv|exp|billing)[^&]*=[A-Za-z0-9+/=]{24,}'
+  filter_trusted:
+    cs-host:
+      - 'checkout.stripe.com'
+      - 'js.stripe.com'
+      - 'paypal.com'
+      - 'www.paypal.com'
+      - 'braintreegateway.com'
+  condition: selection_webrtc_indicators or selection_skimmer_ua or (selection_post and selection_checkout_path and not filter_trusted) or selection_exfil_query_pattern or selection_cdn_abuse
+falsepositives:
+  - Legitimate WebRTC-based checkout features (voice/video KYC verification, live chat support widgets).
+  - Trusted CDN usage (jsDelivr, lowes.com CDN) for legitimate static payment page assets.
+  - Payment page analytics/telemetry beacons matching base64-like query patterns.
+  - Recommend whitelisting approved payment processor domains and CDN asset paths (e.g., /npm/, /gh/) and validating all third-party script inventory (UserWay, QuickFetch) with integrity hashes before excluding.
+level: high
+tags:
+  - attack.credential_access
+  - attack.collection
+  - attack.t1056.003
+  - attack.t1185
+  - attack.t1071.001
+  - attack.t1048
