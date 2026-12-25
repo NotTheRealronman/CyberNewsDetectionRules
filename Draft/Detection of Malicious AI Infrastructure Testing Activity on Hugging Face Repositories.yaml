@@ -1,0 +1,97 @@
+title: Detection of Malicious AI Infrastructure Testing Activity on Hugging Face Repositories
+id: 
+status: draft
+description: |
+  This rule detects suspicious activity indicative of attackers using Hugging Face 
+  repositories as a testing lab for launching attacks against AI infrastructure. 
+  JFrog Threat Research uncovered 40+ Hugging Face repositories maintained by an 
+  attacker to test multiple attack techniques against AI systems, with the commit 
+  histories exposing a full attacker testing playground. Detection focuses on bulk 
+  repository creation with attack-related naming, uploads of model/pickle files 
+  commonly abused for deserialization attacks, and commit messages frequently 
+  referencing exploit/payload/callback keywords used during the testing phase.
+references:
+  - https://thehackernews.com/2026/12/researchers-uncover-40-hugging-face.html
+  - https://research.jfrog.com/post/hf-commit-history-exposed-an-attackers-ai-infrastructure-testing-lab/
+author: 
+date: 2026/12/01
+logsource:
+  category: application
+  product: huggingface
+  service: audit
+detection:
+  selection_repo_creation:
+    event_type: 'repository'
+    event_action: 'create'
+    repo_name|contains:
+      - 'attack'
+      - 'exploit'
+      - 'malicious'
+      - 'payload'
+      - 'poc'
+      - 'reverse_shell'
+      - 'reverse-shell'
+      - 'revshell'
+      - 'c2'
+      - 'test'
+      - 'lab'
+  selection_suspicious_upload:
+    event_type: 'file'
+    event_action: 'upload'
+    file_name|endswith:
+      - '.pkl'
+      - '.pickle'
+      - '.bin'
+      - '.pt'
+      - '.pth'
+      - '.safetensors'
+      - '.ckpt'
+  selection_commit_indicators:
+    event_type: 'commit'
+    commit_message|contains:
+      - 'reverse shell'
+      - 'revshell'
+      - 'c2 callback'
+      - 'payload'
+      - 'exploit'
+      - 'test attack'
+      - 'rce'
+      - 'deserialization'
+      - 'pickle'
+      - 'credential'
+      - 'exfil'
+      - 'cryptominer'
+  selection_suspicious_auth:
+    event_type: 'authentication'
+    event_action: 'login'
+    user_agent|contains:
+      - 'python'
+      - 'huggingface_hub'
+      - 'curl'
+      - 'requests'
+  timeframe: 15m
+  condition: |
+    (selection_repo_creation | count() by user > 5)
+    or selection_suspicious_upload
+    or selection_commit_indicators
+    or (selection_suspicious_auth | count() by user > 10)
+falsepositives:
+  - Legitimate AI/ML researchers and developers creating test repositories
+  - Authorized security researchers performing AI red-team exercises
+  - Automated CI/CD pipelines (e.g., GitHub Actions, GitLab CI) batch-uploading model files
+  - Internal penetration testing or purple team validation activities
+  - Organizations onboarding and mirroring models from public repositories in bulk
+  - Whitelist trusted service accounts and known organization namespaces
+  - Correlate with change-management tickets or known research projects before alerting
+level: high
+tags:
+  - attack.execution
+  - attack.t1059
+  - attack.t1204
+  - attack.initial_access
+  - attack.t1195
+  - attack.t1071
+  - attack.exfiltration
+  - attack.t1041
+  - attack.resource_development
+  - attack.t1587
