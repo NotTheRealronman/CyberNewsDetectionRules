@@ -1,0 +1,68 @@
+title: Potential Online Financial Fraud and Account Takeover Activity Related to INTERPOL HAECHI-Style Operations
+id: ''
+status: draft
+description: Detects patterns associated with INTERPOL-led online financial fraud operations, including account takeover, MFA manipulation, new beneficiary/payee creation, high-value transfers, and fraud keywords such as romance scam, investment fraud, sextortion, tech support scam, e-commerce scam, money mule, SIM swap, and crypto wallet abuse.
+references:
+  - 'https://thehackernews.com/2026/12/interpol-led-cyber-fraud-operation.html'
+  - 'https://www.interpol.int/en/News-and-Events/News/2026/International-effort-to-tackle-financial-crime-seizes-USD-142-million-in-assets'
+  - 'https://uppsalasecurity.com/blog/uppsala-security-joins-interpol-gateway-initiative'
+  - 'https://thehackernews.com/2024/12/interpol-arrests-5500-in-global.html'
+  - 'https://thehackernews.com/2025/09/threatsday-bulletin-rootkit-patch.html#global-sting-hauls-millions'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ''
+date: 2026/05/07
+logsource:
+  category: authentication
+  product: generic
+  service: online_banking
+detection:
+  selection_auth_success:
+    event.category: authentication
+    event.outcome: success
+    event.action|contains:
+      - 'login'
+      - 'signin'
+      - 'authenticate'
+  selection_fraud_keywords:
+    message|contains:
+      - 'romance scam'
+      - 'investment fraud'
+      - 'sextortion'
+      - 'tech support scam'
+      - 'e-commerce scam'
+      - 'money mule'
+      - 'SIM swap'
+      - 'account takeover'
+      - 'new beneficiary'
+      - 'new payee'
+      - 'high-value transfer'
+      - 'crypto wallet'
+  selection_anomaly:
+    event.action|contains:
+      - 'impossible_travel'
+      - 'mfa_fatigue'
+      - 'mfa_disabled'
+      - 'password_reset'
+      - 'beneficiary_added'
+      - 'new_payee'
+      - 'transfer_initiated'
+  selection_high_value_transfer:
+    transaction.amount|gte: 10000
+    transaction.recipient.new: true
+  condition: selection_auth_success and (selection_fraud_keywords or selection_anomaly or selection_high_value_transfer)
+falsepositives:
+  - Legitimate high-value transactions by known customers
+  - Approved new payees or business onboarding activity
+  - Authorized travel or VPN use causing geo anomalies
+  - Fraud simulation, red-team, or test accounts
+  - Marketing, support, or case-management records containing fraud-related keywords
+  - Exclude trusted customer IDs, approved beneficiary lists, verified travel/VPN ranges, known test accounts, and validated support/marketing sources after review
+level: high
+tags:
+  - attack.t1078
+  - attack.t1110
+  - attack.t1566
+  - attack.t1621
+  - attack.t1657
+  - attack.t1585
+  - attack.t1583
