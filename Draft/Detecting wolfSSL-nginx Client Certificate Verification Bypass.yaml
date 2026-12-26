@@ -1,0 +1,47 @@
+title: Detecting wolfSSL-nginx Client Certificate Verification Bypass
+id: ""
+status: draft
+description: Detects successful nginx requests where the TLS client certificate verification result is NONE or FAILED, indicating possible abuse of wolfSSL client certificate verification bypasses in wolfSSL-nginx or misconfigured mTLS enforcement.
+references:
+  - "https://thehackernews.com/2026/12/researcher-finds-3-wolfssl-client.html"
+  - "https://seclists.org/oss-sec/2026/q4/1329"
+  - "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_verify_client"
+  - "https://github.com/wolfSSL/wolfssl-nginx"
+  - "https://github.com/wolfSSL/wolfssl/releases/tag/v5.9.4-stable"
+  - "https://github.com/wolfSSL/wolfssl/pull/11305"
+  - "https://github.com/wolfSSL/wolfssl/pull/11458"
+  - "https://github.com/wolfSSL/wolfssl/pull/11110"
+  - "https://github.com/wolfSSL/wolfssl/blob/master/SECURITY-POLICY.md"
+  - "https://www.wolfssl.com/docs/security-vulnerabilities/"
+  - "https://vulners.com/nvd/NVD:CVE-2026-154342"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: "2026-05-07"
+logsource:
+  category: webserver
+  product: nginx
+  service: access
+detection:
+  selection_verify_fail:
+    ssl_client_verify|contains:
+      - "NONE"
+      - "FAILED"
+  selection_success_status:
+    sc-status:
+      - 200
+      - 201
+      - 202
+      - 204
+      - 206
+  condition: selection_verify_fail and selection_success_status
+falsepositives:
+  - Legitimate endpoints configured with optional client certificate verification.
+  - Health checks, monitoring probes, or internal services that intentionally skip client authentication.
+  - Nginx access log formats where $ssl_client_verify is logged as NONE for endpoints not enforcing mTLS.
+  - Whitelist known monitoring source IPs, health-check URIs, and explicitly non-mTLS protected paths after validating nginx ssl_verify_client configuration.
+level: high
+tags:
+  - attack.initial_access
+  - attack.defense_evasion
+  - attack.t1190
+  - attack.t1553
