@@ -1,0 +1,52 @@
+title: "iOS AirDrop Forced PDF Open via Certificate Validation Flaw"
+id: ""
+status: draft
+description: "Detects inbound AirDrop PDF transfers on Apple iOS devices where certificate validation is invalid, failed, untrusted, or expired, or where a PDF is accepted/opened without user consent, consistent with a nearby attacker exploiting an iOS AirDrop certificate flaw to force PDF opening without a tap."
+references:
+  - "https://thehackernews.com/2026/12/researchers-exploit-ios-certificate.html"
+  - "https://support.apple.com/en-in/guide/iphone/-iphcd8b9f0af/ios"
+  - "https://boringssl.googlesource.com/boringssl/+/refs/heads/main/docs/advisories/2026-12-21.md"
+  - "https://thehackernews.com/2026/12/apple-patches-iphone-zero-day.html"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026/05/07
+logsource:
+  category: network
+  product: apple
+  service: airdrop
+detection:
+  selection_airdrop:
+    event.action|contains:
+      - "AirDrop"
+      - "airdrop"
+      - "AWDL"
+      - "com.apple.AirDrop"
+  selection_pdf:
+    file.name|endswith:
+      - ".pdf"
+  selection_cert_anomaly:
+    certificate.status|contains:
+      - "invalid"
+      - "failed"
+      - "untrusted"
+      - "expired"
+      - "error"
+  selection_forced_open:
+    action|contains:
+      - "auto_accept"
+      - "without_prompt"
+      - "forced"
+      - "open_without_consent"
+  condition: selection_airdrop and selection_pdf and (selection_cert_anomaly or selection_forced_open)
+falsepositives:
+  - "Legitimate AirDrop transfers of PDF files between nearby Apple devices"
+  - "Approved enterprise or MDM-managed AirDrop workflows involving PDFs"
+  - "Certificate validation warnings caused by test devices, captive portals, or misconfigured enterprise Wi-Fi"
+  - "Developer or QA devices using signed test certificates or AirDrop automation"
+  - "IT should whitelist known MDM-enrolled device IDs, approved AirDrop usage windows, and trusted certificate issuers; provide baseline certificate-validation events for managed iOS devices"
+level: high
+tags:
+  - attack.initial_access
+  - attack.execution
+  - attack.t1203
+  - attack.mobile
