@@ -1,0 +1,78 @@
+title: Adoptium/Temurin Marketplace Listing Download URL Tampering via Compromised Signing Key
+id: 
+status: draft
+description: >
+  Detects unauthorized tampering with Adoptium Temurin Marketplace listing metadata
+  (adoptium/marketplace-data) and the adoptium/api.adoptium.net download URL
+  configuration, as well as suspicious CI/bot activity against Adoptium release
+  pipelines. Attackers used a leaked Adoptium signing key together with compromised
+  bot/CI accounts and release secrets to sign an altered Temurin 17 marketplace
+  listing that redirected downloads to a malicious URL (supply-chain compromise).
+references:
+  - https://thehackernews.com/2026/12/leaked-adoptium-key-used-to-sign.html
+  - https://github.com/adoptium/marketplace-data/pull/336
+  - https://github.com/adoptium/marketplace-data/commit/04da77a6724704f9558889340dc55a3bd1d74e36
+  - https://www.stepsecurity.io/blog/adoptium-ci-compromise-bot-accounts-release-secrets-azure-temurin
+  - https://safedep.io/blog/adoptium-ci-secrets
+  - https://github.com/adoptium/api.adoptium.net/commit/018ab4d1555a9d9d90bb39c0cd2af13fd9aeb57b
+  - https://github.com/adoptium/infrastructure/issues/4634
+  - https://github.com/trinodb/trino/commit/f7a76563a23a3445b46b785b5c9fc26dc61379dc
+author: 
+date: 2025-12-18
+logsource:
+  category: web
+  product: github
+  service: audit
+detection:
+  selection_repo_write:
+    event.action:
+      - 'git.push'
+      - 'git.create'
+      - 'pull_request.create'
+      - 'pull_request.merge'
+      - 'pull_request.review_request.create'
+    repo.name|contains:
+      - 'adoptium/marketplace-data'
+      - 'adoptium/api.adoptium.net'
+      - 'adoptium/infrastructure'
+  selection_url_tamper:
+    actor.login:
+      - '*[bot]'
+      - '*bot*'
+    commit.message|contains:
+      - 'marketplace'
+      - 'download'
+      - 'url'
+      - 'temurin'
+      - 'listing'
+  selection_release_secret:
+    event.action:
+      - 'workflow_run'
+      - 'release.create'
+      - 'release.publish'
+      - 'secret.create'
+      - 'secret.update'
+    repo.namespace: 'adoptium'
+  selection_signing_cert:
+    signature_status: 'unsigned'
+    repo.name|contains:
+      - 'adoptium/marketplace-data'
+      - 'adoptium/api.adoptium.net'
+  condition: selection_repo_write or (selection_url_tamper and selection_release_secret) or selection_signing_cert
+falsepositives:
+  - Authorized Adoptium maintainers performing approved updates to marketplace-data or download URL configuration
+  - Legitimate CI/service bot accounts (e.g., adoptium-bot, github-actions[bot]) executing scheduled release or metadata sync workflows
+  - Emergency release signing normally performed by the Adoptium release team
+  - Whitelist verified legitimate bot actor logins and signed-commit release workflows
+  - Correlate with change-management tickets before alerting
+level: critical
+tags:
+  - attack.initial_access
+  - attack.credential_access
+  - attack.persistence
+  - attack.supply_chain
+  - attack.t1078
+  - attack.t1552.001
+  - attack.t1195.002
+  - attack.t1565.001
+  - attack.t1608
