@@ -1,0 +1,81 @@
+title: Coinbase Deposit Processing Abuse and Unauthorized Corporate Fund Withdrawal
+id: ""
+status: draft
+description: Detects anomalous Coinbase audit-log activity consistent with exploitation of a deposit processing flaw, including internal or manual deposit credits to corporate accounts without a valid on-chain transaction hash followed by high-value withdrawal or transfer activity.
+references:
+  - 'https://thehackernews.com/2026/12/hackers-exploit-coinbase-deposit.html'
+  - 'https://t.me/s/mlmonchain/1524'
+  - 'https://x.com/JLunglhofer/status/2136448524996812950'
+  - 'https://cointelegraph.com/news/coinbase-christmas-day-exploit-user-funds-safe'
+  - 'https://www.sec.gov/Archives/edgar/data/1679788/000167978826000122/coin-20260930.htm'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ""
+date: 2026-05-07
+logsource:
+  category: application
+  product: coinbase
+  service: audit_logs
+detection:
+  selection_deposit_abuse:
+    action|contains:
+      - 'deposit'
+      - 'credit'
+      - 'adjustment'
+      - 'reconciliation'
+    status|contains:
+      - 'completed'
+      - 'settled'
+      - 'success'
+      - 'credited'
+    account_type|contains:
+      - 'corporate'
+      - 'business'
+      - 'institutional'
+      - 'prime'
+    deposit_source|contains:
+      - 'internal'
+      - 'manual'
+      - 'adjustment'
+      - 'offchain'
+      - 'processing'
+    transaction_hash|exists: false
+  selection_withdrawal:
+    action|contains:
+      - 'withdraw'
+      - 'withdrawal'
+      - 'transfer'
+      - 'send'
+      - 'payout'
+    status|contains:
+      - 'completed'
+      - 'settled'
+      - 'success'
+    account_type|contains:
+      - 'corporate'
+      - 'business'
+      - 'institutional'
+      - 'prime'
+    amount|gte: 10000
+  filter_ops:
+    actor|contains:
+      - 'coinbase'
+      - 'treasury'
+      - 'reconciliation'
+      - 'settlement'
+      - 'finance_ops'
+    source_ip|cidr:
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+  condition: (selection_deposit_abuse or selection_withdrawal) and not filter_ops
+falsepositives:
+  - Legitimate treasury, settlement, reconciliation, or Coinbase operational adjustments using approved internal service accounts.
+  - Authorized corporate withdrawals or transfers from allowlisted source IPs, API keys, or known finance operations accounts.
+  - Manual deposit credits performed during incident response or scheduled accounting corrections.
+  - High-value business transfers if the amount threshold is not tuned for the organization.
+level: high
+tags:
+  - attack.t1190
+  - attack.t1078
+  - attack.t1565.001
+  - attack.t1657
