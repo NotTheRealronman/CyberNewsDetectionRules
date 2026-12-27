@@ -1,0 +1,37 @@
+title: Suspicious Nearby AirDrop PDF Transfer to iOS Device
+id: ""
+status: draft
+description: Detects AirDrop/Bonjour service discovery and PDF file-transfer activity associated with Apple iOS devices, consistent with exploitation of an iOS certificate-validation flaw that can force nearby iPhones or iPads to open AirDrop PDFs without a user tap.
+references:
+  - https://thehackernews.com/2026/12/researchers-exploit-ios-certificate.html
+  - https://support.apple.com/en-in/guide/iphone/-iphcd8b9f0af/ios
+  - https://boringssl.googlesource.com/boringssl/+/refs/heads/main/docs/advisories/2026-12-21.md
+  - https://thehackernews.com/2026/12/apple-patches-iphone-zero-day.html
+author: ""
+date: 2026-05-07
+logsource:
+  category: network
+  product: apple
+  service: airdrop
+detection:
+  selection_airdrop_discovery:
+    query|contains:
+      - '_airdrop._tcp'
+      - 'airdrop'
+    dst_port:
+      - 8770
+  selection_pdf_name:
+    file_name|endswith:
+      - '.pdf'
+  selection_pdf_mime:
+    mime_type|contains:
+      - 'application/pdf'
+  condition: selection_airdrop_discovery and (selection_pdf_name or selection_pdf_mime)
+falsepositives:
+  - Legitimate AirDrop PDF transfers initiated by a user between trusted Apple devices.
+  - Managed or corporate devices using approved AirDrop workflows; exclude known device hostnames, MAC addresses, IP ranges, or MDM-approved senders.
+  - mDNS/Bonjour discovery noise from Apple devices; tune to authorized AirDrop senders and expected PDF transfer windows.
+level: high
+tags:
+  - attack.t1203
+  - attack.t1105
