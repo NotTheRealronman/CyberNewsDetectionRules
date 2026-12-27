@@ -1,0 +1,83 @@
+title: wolfSSL Client Certificate Verification Bypass via nginx
+id: 
+status: draft
+description: >
+  Detects successful HTTP requests to nginx-protected resources where the TLS
+  client certificate verification result ($ssl_client_verify) is NONE or FAILED.
+  This pattern indicates a bypass of mutual TLS (mTLS) client certificate
+  authentication, consistent with the three wolfSSL client certificate
+  bypass vulnerabilities (patched in wolfSSL v5.9.4-stable) affecting
+  wolfssl-nginx integrations. An attacker exploiting these flaws can complete
+  the TLS handshake without presenting a valid client certificate and still
+  gain access to endpoints that enforce ssl_verify_client on/optional.
+references:
+  - https://thehackernews.com/2026/12/researcher-finds-3-wolfssl-client.html
+  - https://seclists.org/oss-sec/2026/q4/1329
+  - https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_verify_client
+  - https://github.com/wolfSSL/wolfssl-nginx
+  - https://github.com/wolfSSL/wolfssl/releases/tag/v5.9.4-stable
+  - https://github.com/wolfSSL/wolfssl/pull/11305
+  - https://github.com/wolfSSL/wolfssl/pull/11458
+  - https://github.com/wolfSSL/wolfssl/pull/11110
+  - https://github.com/wolfSSL/wolfssl/blob/master/SECURITY-POLICY.md
+  - https://www.wolfssl.com/docs/security-vulnerabilities/
+  - https://vulners.com/nvd/NVD:CVE-2026-154342
+author:
+date: 2026/12/15
+logsource:
+  category: webserver
+  product: nginx
+detection:
+  selection_cert_not_verified:
+    ssl_client_verify:
+      - 'NONE'
+      - 'FAILED'
+      - 'FAILED:reason'
+      - ''
+  selection_http_success:
+    sc-status:
+      - 200
+      - 201
+      - 202
+      - 204
+      - 206
+      - 301
+      - 302
+  selection_mtls_endpoint:
+    cs-uri-stem|contains:
+      - '/api/'
+      - '/admin'
+      - '/internal'
+      - '/mtls'
+      - '/secure'
+      - '/private'
+  condition: selection_cert_not_verified and selection_http_success and selection_mtls_endpoint
+falsepositives:
+  - >
+    Endpoints intentionally configured with ssl_verify_client optional, where
+    anonymous clients are allowed to reach unprotected paths. Whitelist by URI
+    stem or vhost if this is expected.
+  - >
+    Internal health checks, load balancer probes, or monitoring agents that
+    connect without a client certificate to paths that are otherwise public.
+    Whitelist by c-ip (source IP of the LB/monitoring host) or cs-user-agent.
+  - >
+    Initial TLS handshake noise where clients begin the connection without
+    a certificate but are correctly rejected (401/403). This rule limits to
+    2xx/3xx responses, but verify your nginx log format includes
+    $ssl_client_verify before deployment.
+  - >
+    Misconfigured log format where $ssl_client_verify renders as "-" instead
+    of "NONE". Adjust the selection list to reflect your local log format.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.defense_evasion
+  - attack.t1550
+  - attack.t1574.010
+  - cwe-295
+  - cwe-287
+  - wolfssl
+  - nginx
+  - mtls-bypass
