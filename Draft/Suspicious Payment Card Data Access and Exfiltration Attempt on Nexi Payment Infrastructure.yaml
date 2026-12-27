@@ -1,0 +1,54 @@
+title: Suspicious Payment Card Data Access and Exfiltration Attempt on Nexi Payment Infrastructure
+id: ''
+status: draft
+description: Detects suspicious access to card-data, CVV/CVC/PAN, and transaction export/download endpoints on Nexi payment infrastructure, consistent with unauthorized collection or exfiltration of payment card data.
+references:
+  - 'https://thehackernews.com/2026/12/nexi-breach-exposes-card-data-from.html'
+  - 'https://www.nexi.it/it/news/2026/dicembre/informativa-protezione-dati-personali'
+  - 'https://www.nexigroup.com/content/dam/corp/downloads/media/press-release/2026/2026-12-25-pr-press-note.pdf'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ''
+date: '2026-12-26'
+logsource:
+  category: webserver
+  product: nexi
+  service: http
+detection:
+  selection_card_data_keywords:
+    cs-uri-query|contains:
+      - 'cvv'
+      - 'cvv2'
+      - 'cvc'
+      - 'cvc2'
+      - 'card_verification'
+      - 'security_code'
+      - 'pan'
+      - 'card_number'
+      - 'cardNumber'
+      - 'track2'
+      - 'expiration'
+  selection_export_endpoint:
+    cs-uri-stem|contains:
+      - '/card'
+      - '/cards'
+      - '/card-data'
+      - '/payment'
+      - '/transactions'
+      - '/export'
+      - '/download'
+  selection_http_method:
+    cs-method:
+      - 'GET'
+      - 'POST'
+  condition: selection_card_data_keywords and selection_export_endpoint and selection_http_method
+falsepositives:
+  - Authorized payment operations or fraud team card-data exports
+  - Scheduled settlement, reconciliation, or batch jobs accessing transaction or card data
+  - Approved API integrations or QA/test traffic using card-data test fields
+  - IT advice: restrict rule to production Nexi payment endpoints and whitelist known service accounts, source IPs, and scheduled job windows
+level: high
+tags:
+  - attack.t1005
+  - attack.t1213
+  - attack.t1567
+  - attack.t1078
