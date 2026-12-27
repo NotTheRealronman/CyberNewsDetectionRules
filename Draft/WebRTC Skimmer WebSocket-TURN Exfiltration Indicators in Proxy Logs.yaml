@@ -1,0 +1,59 @@
+title: WebRTC Skimmer WebSocket/TURN Exfiltration Indicators in Proxy Logs
+id: ""
+status: draft
+description: Detects network/proxy indicators associated with WebRTC-based card skimming loaders and exfiltration, including rtcgnaw/hybridws loader naming, WebSocket upgrade activity, and suspicious TURN/STUN/WebRTC relay usage from compromised e-commerce checkout pages.
+references:
+  - https://thehackernews.com/2026/12/webrtc-skimmer-may-have-stolen-32000.html
+  - https://thehackernews.com/2026/12/hackers-plant-card-skimming-loaders-on.html
+  - https://www.abc.net.au/news/2026-12-24/supre-card-details-skimming-attack/107535746
+  - https://www.abc.net.au/news/2026-12-25/card-skimming-attack-confirmed-on-electrolux-australia-websites/107537006
+  - https://ozbreach.com/reports/electrolux-card-skimmer
+  - https://ohey.ca/threats/web-skimmers/rtcgnaw/
+  - https://ohey.ca/research/christmas-2026-checkout-skimmers/
+  - https://report-uri.com/threat-intel/hybridws-websocket-loader
+  - https://developers.cloudflare.com/realtime/turn/what-is-turn/
+author: ""
+date: 2026-05-09
+logsource:
+  category: proxy
+  product: generic
+  service: http
+detection:
+  selection_keywords:
+    - 'rtcgnaw'
+    - 'hybridws'
+    - 'turn:'
+    - 'turns:'
+    - 'stun:'
+    - 'stuns:'
+    - 'webrtc'
+    - 'wss://'
+  selection_ws_upgrade:
+    cs-method: 'GET'
+    cs-uri-query|contains:
+      - 'websocket'
+      - 'Upgrade'
+      - 'Sec-WebSocket'
+  selection_turn_host:
+    cs-host|contains:
+      - 'turn.'
+      - 'stun.'
+  filter_known_legit:
+    cs-host|contains:
+      - 'teams.microsoft.com'
+      - 'zoom.us'
+      - 'meet.google.com'
+      - 'webex.com'
+      - 'discord.com'
+  condition: (selection_keywords or selection_ws_upgrade or selection_turn_host) and not filter_known_legit
+falsepositives:
+  - Legitimate WebRTC, VoIP, conferencing, streaming, or real-time collaboration applications using TURN/STUN or WebSocket services.
+  - Approved corporate or third-party domains that use WebRTC data channels or persistent WebSocket connections.
+  - CDN or payment vendor WebSocket endpoints that are known and authorized.
+  - Recommend baselining approved TURN/STUN hosts, WebSocket endpoints, and e-commerce checkout script domains before production alerting.
+level: medium
+tags:
+  - attack.t1056.003
+  - attack.t1071.001
+  - attack.t1041
+  - attack.t1572
