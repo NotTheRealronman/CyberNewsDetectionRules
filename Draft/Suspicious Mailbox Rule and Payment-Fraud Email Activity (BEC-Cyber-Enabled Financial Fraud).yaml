@@ -1,0 +1,67 @@
+title: Suspicious Mailbox Rule and Payment-Fraud Email Activity (BEC/Cyber-Enabled Financial Fraud)
+id: ""
+status: draft
+description: Detects mailbox rule creation or updates that forward, redirect, hide, or delete messages, as well as email messages containing payment-change or urgent wire-transfer language. These behaviors are associated with business email compromise and cyber-enabled financial fraud campaigns described in INTERPOL-led operations.
+references:
+  - "https://thehackernews.com/2026/12/interpol-led-cyber-fraud-operation.html"
+  - "https://www.interpol.int/en/News-and-Events/News/2026/International-effort-to-tackle-financial-crime-seizes-USD-142-million-in-assets"
+  - "https://uppsalasecurity.com/blog/uppsala-security-joins-interpol-gateway-initiative"
+  - "https://thehackernews.com/2024/12/interpol-arrests-5500-in-global.html"
+  - "https://thehackernews.com/2025/09/threatsday-bulletin-rootkit-patch.html#global-sting-hauls-millions"
+author: ""
+date: 2026/05/09
+logsource:
+  category: email
+  product: m365
+  service: exchange
+detection:
+  selection_rule:
+    Operation:
+      - "New-InboxRule"
+      - "Set-InboxRule"
+      - "UpdateInboxRules"
+  suspicious_rule_param:
+    Parameters|contains:
+      - "ForwardTo"
+      - "RedirectTo"
+      - "DeleteMessage"
+      - "MoveToFolder"
+      - "MarkAsRead"
+      - "StopProcessingRules"
+  selection_payment_subject:
+    Subject|contains:
+      - "payment"
+      - "invoice"
+      - "wire transfer"
+      - "bank details"
+      - "remittance"
+      - "urgent"
+  selection_payment_body:
+    Body|contains:
+      - "change of bank details"
+      - "new bank account"
+      - "wire transfer"
+      - "urgent payment"
+      - "confidential"
+      - "do not call"
+  filter_legit_forwarding:
+    Parameters|contains:
+      - "ApprovedForwardingDomain"
+      - "AutoArchive"
+  condition: (selection_rule and suspicious_rule_param and not filter_legit_forwarding) or (selection_payment_subject and selection_payment_body)
+falsepositives:
+  - Legitimate user-created inbox rules for forwarding, redirecting, archiving, or deleting newsletters and notifications.
+  - Approved automated workflows or service accounts that create mailbox rules for business purposes.
+  - Legitimate payment-related emails containing common terms such as invoice, remittance, or wire transfer.
+  - Administrative scripts or migration tools that update inbox rules.
+  - Recommendations: exclude approved forwarding domains and service accounts; validate with the user and mailbox audit history; require change tickets for rule creation; tune keyword lists to organization-specific payment terminology.
+level: high
+tags:
+  - attack.persistence
+  - attack.t1564.008
+  - attack.collection
+  - attack.t1114.003
+  - attack.initial_access
+  - attack.t1566
+  - attack.credential_access
+  - attack.t1078
