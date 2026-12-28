@@ -1,0 +1,87 @@
+title: Business Email Compromise and Financial Fraud Phishing Detection (INTERPOL Operation First Light Pattern)
+id:
+status: draft
+description: >
+  Detects inbound email activity consistent with Business Email Compromise (BEC) and online
+  financial fraud tradecraft highlighted across INTERPOL-led global enforcement actions such as
+  Operation First Light / INTERPOL Gateway. The rule correlates payment-related lures, invoice
+  manipulation language, free webmail sender domains, and risky attachment types that are commonly
+  used to hijack vendor conversations, redirect wire transfers, and harvest banking credentials
+  from victims in the financial fraud ecosystem dismantled by these operations.
+references:
+  - https://thehackernews.com/2026/12/interpol-led-cyber-fraud-operation.html
+  - https://www.interpol.int/en/News-and-Events/News/2026/International-effort-to-tackle-financial-crime-seizes-USD-142-million-in-assets
+  - https://uppsalasecurity.com/blog/uppsala-security-joins-interpol-gateway-initiative
+  - https://thehackernews.com/2024/12/interpol-arrests-5500-in-global.html
+  - https://thehackernews.com/2025/09/threatsday-bulletin-rootkit-patch.html#global-sting-hauls-millions
+author:
+date: 2026/12/15
+logsource:
+  category: email
+  product: any
+  service: mail
+detection:
+  selection_subject:
+    Subject|contains:
+      - 'invoice'
+      - 'payment'
+      - 'wire transfer'
+      - 'wire instruction'
+      - 'bank details'
+      - 'update your payment'
+      - 'urgent payment'
+      - 'remittance'
+      - 'account change'
+      - 'funds transfer'
+  selection_body:
+    Body|contains:
+      - 'change of bank details'
+      - 'new account number'
+      - 'updated payment information'
+      - 'wire transfer'
+      - 'gift card'
+      - 'cryptocurrency'
+      - 'bitcoin'
+      - 'USDT'
+      - 'urgent'
+      - 'confidential'
+  selection_sender_freewebmail:
+    SenderDomain:
+      - 'gmail.com'
+      - 'outlook.com'
+      - 'hotmail.com'
+      - 'yahoo.com'
+      - 'protonmail.com'
+      - 'proton.me'
+      - 'live.com'
+  selection_reply_to_mismatch:
+    ReplyTo|exists: true
+    SenderDomain|exists: true
+  selection_risky_attachment:
+    AttachmentExtension|contains:
+      - '.html'
+      - '.htm'
+      - '.iso'
+      - '.img'
+      - '.lnk'
+      - '.eml'
+  condition: >
+    (selection_subject and selection_body)
+    and (selection_sender_freewebmail or selection_reply_to_mismatch or selection_risky_attachment)
+falsepositives:
+  - Legitimate invoices and payment reminders sent by real vendors using free webmail accounts.
+  - Marketing or newsletter emails containing the word "payment" or "invoice" in the subject.
+  - Cryptographic/blockchain newsletters mentioning Bitcoin or USDT.
+  - Automated payment notices from ticketing, procurement, or accounting SaaS platforms.
+  - Advice - whitelist known vendor email addresses and domains, enforce DMARC/DKIM/SPF validation in the pipeline, and enrich the rule with internal executive/vendor name lists to reduce noise.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1566.001
+  - attack.t1566.002
+  - attack.t1566.003
+  - attack.t1585.002
+  - attack.t1078
+  - attack.t1534
+  - attack.t1656
+  - attack.t1657
