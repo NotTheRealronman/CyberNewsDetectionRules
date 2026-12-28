@@ -1,0 +1,76 @@
+title: Suspicious Card Data and CVV Field Access in Nexi Payment Gateway Logs
+id: ""
+status: draft
+description: Detects anomalous requests to Nexi payment gateway endpoints that reference card data fields such as PAN, CVV/CVC/CVC2, card_number, or credit_card, consistent with enumeration or exfiltration of payment card data following the reported Nexi breach. No public IP, domain, or hash IOCs were identified; detection focuses on payment gateway access behavior.
+references:
+  - https://thehackernews.com/2026/12/nexi-breach-exposes-card-data-from.html
+  - https://www.nexi.it/it/news/2026/dicembre/informativa-protezione-dati-personali
+  - https://www.nexigroup.com/content/dam/corp/downloads/media/press-release/2026/2026-12-25-pr-press-note.pdf
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: application
+  product: nexi
+  service: payment_gateway
+detection:
+  selection_endpoint:
+    url.path|contains:
+      - '/payment'
+      - '/checkout'
+      - '/card'
+      - '/cards'
+      - '/api/v1/card'
+      - '/api/v1/payment'
+      - '/token'
+  selection_card_terms_query:
+    url.query|contains:
+      - 'cvv'
+      - 'cvc'
+      - 'cvc2'
+      - 'card_number'
+      - 'cardnumber'
+      - 'cardData'
+      - 'pan='
+      - 'creditcard'
+      - 'credit_card'
+  selection_card_terms_body:
+    request.body|contains:
+      - 'cvv'
+      - 'cvc'
+      - 'cvc2'
+      - 'card_number'
+      - 'cardnumber'
+      - 'cardData'
+      - 'pan'
+      - 'creditcard'
+      - 'credit_card'
+  selection_method:
+    http.request.method:
+      - 'GET'
+      - 'POST'
+      - 'PUT'
+  selection_status:
+    http.response.status_code:
+      - 200
+      - 201
+      - 202
+  filter_known:
+    url.path|contains:
+      - '/health'
+      - '/status'
+      - '/metrics'
+      - '/favicon.ico'
+  condition: selection_endpoint and selection_method and selection_status and (selection_card_terms_query or selection_card_terms_body) and not filter_known
+falsepositives:
+  - Authorized payment operations and tokenization services querying card fields.
+  - PCI DSS audit, penetration testing, QA, or monitoring from approved source IPs.
+  - Legitimate administrative exports, reconciliation batches, or scheduled jobs.
+  - Whitelist known service accounts, source IP ranges, user agents, and scheduled job identifiers after validation.
+level: high
+tags:
+  - attack.t1190
+  - attack.t1119
+  - attack.t1041
+  - attack.t1567
+  - attack.t1078
