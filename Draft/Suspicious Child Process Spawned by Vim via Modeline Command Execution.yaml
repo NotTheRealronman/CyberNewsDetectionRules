@@ -1,0 +1,77 @@
+title: Suspicious Child Process Spawned by Vim via Modeline Command Execution
+id: ""
+status: draft
+description: Detects unexpected child processes spawned by Vim/Neovim/vi after opening a crafted text file, which may indicate command execution via a Vim modeline vulnerability despite strict modeline checks.
+references:
+  - https://thehackernews.com/2026/12/vim-flaw-can-run-commands-when-users.html
+  - https://github.com/vim/vim/commit/d94aed75ce6b32b93d5f76e8a748ae1fd93ef268
+  - https://github.com/vim/vim/security/advisories/GHSA-f7c2-f595-5frh
+  - https://sources.debian.org/patches/vim/2%3A9.1.1230-2%2Bdeb13u2/
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-06
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection_vim_parent:
+    ParentImage|endswith:
+      - '/vim'
+      - '/vim.basic'
+      - '/vim.tiny'
+      - '/vim.nox'
+      - '/nvim'
+      - '/vi'
+  selection_suspicious_child:
+    Image|endswith:
+      - '/sh'
+      - '/bash'
+      - '/dash'
+      - '/zsh'
+      - '/ksh'
+      - '/csh'
+      - '/tcsh'
+      - '/python'
+      - '/python3'
+      - '/perl'
+      - '/ruby'
+      - '/node'
+      - '/curl'
+      - '/wget'
+      - '/nc'
+      - '/ncat'
+      - '/socat'
+      - '/openssl'
+  selection_suspicious_cmdline:
+    CommandLine|contains:
+      - '/dev/tcp/'
+      - 'base64 -d'
+      - 'curl '
+      - 'wget '
+      - 'bash -c'
+      - 'sh -c'
+      - 'python -c'
+      - 'python3 -c'
+      - 'perl -e'
+      - 'ruby -e'
+      - 'chmod +x'
+      - 'eval '
+  condition: selection_vim_parent and (selection_suspicious_child or selection_suspicious_cmdline)
+fields:
+  - ParentImage
+  - ParentCommandLine
+  - Image
+  - CommandLine
+  - User
+  - CurrentDirectory
+falsepositives:
+  - Legitimate Vim plugins, language servers, formatters, linters, build tools, or git integrations spawning child processes from Vim.
+  - User-initiated shell commands launched from Vim using :! or :terminal, if approved and expected.
+  - Editor integrations that invoke shells or interpreters during normal development workflows; exclude known parent/child command line pairs after validation.
+level: high
+tags:
+  - attack.execution
+  - attack.initial_access
+  - attack.t1203
+  - attack.t1059.004
+  - attack.t1204.002
