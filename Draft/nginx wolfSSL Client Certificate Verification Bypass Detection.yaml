@@ -1,0 +1,52 @@
+title: nginx wolfSSL Client Certificate Verification Bypass Detection
+id:
+status: draft
+description: Detects potential exploitation of wolfSSL client certificate verification bypass vulnerabilities (patched in wolfSSL v5.9.4) when integrated with nginx. These flaws allow requests to reach mTLS-protected endpoints (ssl_verify_client on/optional) even when client certificate verification fails or no certificate is presented, potentially granting unauthorized access to resources that should require mutual TLS. The rule correlates nginx access log fields ssl_client_verify and response status to identify successful responses where certificate verification did not succeed.
+references:
+  - https://thehackernews.com/2026/12/researcher-finds-3-wolfssl-client.html
+  - https://seclists.org/oss-sec/2026/q4/1329
+  - https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_verify_client
+  - https://github.com/wolfSSL/wolfssl-nginx
+  - https://github.com/wolfSSL/wolfssl/releases/tag/v5.9.4-stable
+  - https://github.com/wolfSSL/wolfssl/pull/11305
+  - https://github.com/wolfSSL/wolfssl/pull/11458
+  - https://github.com/wolfSSL/wolfssl/pull/11110
+  - https://github.com/wolfSSL/wolfssl/blob/master/SECURITY-POLICY.md
+  - https://www.wolfssl.com/docs/security-vulnerabilities/
+  - https://vulners.com/nvd/NVD:CVE-2026-154342
+author:
+date: 2026-12-15
+logsource:
+  category: webserver
+  product: nginx
+detection:
+  selection_failed_cert_success_response:
+    ssl_client_verify|startswith: 'FAILED'
+    sc-status|gte: 200
+    sc-status|lt: 300
+  selection_no_cert_success_response:
+    ssl_client_verify: 'NONE'
+    sc-status|gte: 200
+    sc-status|lt: 300
+  filter_public_paths:
+    cs-uri|startswith:
+      - '/health'
+      - '/healthz'
+      - '/metrics'
+      - '/status'
+      - '/ready'
+      - '/live'
+  condition: selection_failed_cert_success_response or (selection_no_cert_success_response and not filter_public_paths)
+falsepositives:
+  - Legitimate endpoints that are intentionally public and return 2xx without a client certificate (whitelist the corresponding URI paths)
+  - Health checks, load balancer probes, or monitoring endpoints (excluded via filter_public_paths; extend as needed)
+  - Certificate rotation/troubleshooting flows where a client is intentionally testing with invalid/no cert before deployment
+  - Custom nginx access_log format that does not include $ssl_client_verify — the field will be absent; ensure the log_format includes "$ssl_client_verify" so the rule can evaluate it
+  - Internal services or API gateways configured with ssl_verify_client off/optional that legitimately return 2xx
+  - Recommendation: scope this detection to URI paths known to require mutual TLS (ssl_verify_client on) for lower noise
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.t1550
+  - attack.t1553
