@@ -1,0 +1,68 @@
+title: iOS AirDrop Certificate Validation Flaw - Forced PDF Delivery Attempt
+id: 
+status: draft
+description: |
+  Detects potential exploitation attempts of an iOS certificate validation vulnerability affecting 
+  Apple AirDrop (BoringSSL advisory 2026-12-21). A nearby attacker can abuse AirDrop's AWDL/Bonjour 
+  proximity discovery combined with a malicious certificate chain to force iPhones and iPads to accept 
+  and open PDF files without user interaction (no tap required). This rule monitors network-level AirDrop, 
+  AWDL, and Bonjour (mDNS) traffic for anomalous PDF file transfers to iOS/macOS endpoints that occur 
+  without evidence of legitimate user-initiated sharing.
+references:
+  - https://thehackernews.com/2026/12/researchers-exploit-ios-certificate.html
+  - https://support.apple.com/en-in/guide/iphone/-iphcd8b9f0af/ios
+  - https://boringssl.googlesource.com/boringssl/+/refs/heads/main/docs/advisories/2026-12-21.md
+  - https://thehackernews.com/2026/12/apple-patches-iphone-zero-day.html
+author: 
+date: 2026/12/22
+logsource:
+  category: network_connection
+  product: zeek
+  service: conn
+detection:
+  selection_airdrop_ports:
+    id.resp_p:
+      - 8770
+      - 5353
+  selection_proto:
+    proto:
+      - 'udp'
+      - 'tcp'
+  selection_airdrop_app:
+    service:
+      - 'airdrop'
+      - 'bonjour'
+      - 'mdns'
+    app:
+      - 'apple-airdrop'
+      - 'awdl'
+  selection_pdf_mime:
+    mime_type: 'application/pdf'
+  selection_pdf_ext:
+    file_extension: '.pdf'
+  selection_bytes:
+    orig_bytes: '>10000'
+  filter_internal_only:
+    orig_h:
+      - '127.0.0.1'
+  condition: |
+    selection_airdrop_ports and selection_proto and
+    (selection_airdrop_app or selection_pdf_mime or selection_pdf_ext) and
+    selection_bytes and not filter_internal_only
+falsepositives:
+  - Legitimate AirDrop transfers initiated manually by the user to known contacts
+  - Enterprise-managed file distributions via MDM/MAM policies over AirDrop
+  - Normal mDNS/Bonjour discovery traffic from Apple devices on the local segment
+  - Printer and IoT device mDNS advertisements on port 5353
+  - Users legitimately sharing PDF documents over AirDrop between trusted devices
+  - macOS-to-iPhone Handoff or Continuity traffic
+  - IT team should whitelist authorized file-transfer hosts via asset inventory and validate sender device identity when alerts trigger
+level: high
+tags:
+  - attack.t1200
+  - attack.t1190
+  - attack.t1557
+  - attack.t1071
+  - attack.t1020
+  - attack.initial_access
+  - attack.exfiltration
