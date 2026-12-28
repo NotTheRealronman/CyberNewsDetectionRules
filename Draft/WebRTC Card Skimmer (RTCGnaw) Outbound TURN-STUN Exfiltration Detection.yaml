@@ -1,0 +1,49 @@
+title: WebRTC Card Skimmer (RTCGnaw) Outbound TURN/STUN Exfiltration Detection
+id: 
+status: draft
+description: Detects outbound TURN/STUN protocol traffic from web/e-commerce server hosts on the standard ports (3478, 3479, 5349, 5350, 19302, 19303). This activity is indicative of the RTCGnaw WebRTC card skimmer delivered by the HybridWS WebSocket loader, which abuses WebRTC data channels relayed via attacker-controlled TURN servers to exfiltrate stolen payment card data from checkout pages, bypassing Content Security Policy (CSP) and traditional HTTP egress monitoring. Observed in the Supré breach (32,000+ customers, December 2026) and Electrolux Australia card-skimming campaign.
+references:
+  - https://thehackernews.com/2026/12/webrtc-skimmer-may-have-stolen-32000.html
+  - https://ohey.ca/threats/web-skimmers/rtcgnaw/
+  - https://report-uri.com/threat-intel/hybridws-websocket-loader
+  - https://ohey.ca/research/christmas-2026-checkout-skimmers/
+  - https://developers.cloudflare.com/realtime/turn/what-is-turn/
+  - https://ozbreach.com/reports/electrolux-card-skimmer
+  - https://www.abc.net.au/news/2026-12-24/supre-card-details-skimming-attack/107535746
+  - https://www.abc.net.au/news/2026-12-25/card-skimming-attack-confirmed-on-electrolux-australia-websites/107537006
+author: 
+date: 2026-12-26
+logsource:
+  category: firewall
+  product: any
+  service: network
+detection:
+  selection_ports:
+    dst_port:
+      - 3478
+      - 3479
+      - 5349
+      - 5350
+      - 19302
+      - 19303
+  selection_action:
+    action:
+      - allow
+      - accept
+      - pass
+      - forward
+      - permitted
+  condition: selection_action and selection_ports
+falsepositives:
+  - Legitimate WebRTC-based applications (video conferencing, customer-support chat widgets) using approved TURN servers
+  - Cloud/hosted TURN providers (Cloudflare Calls, Twilio NTS, Xirsys, Metered) that are explicitly allow-listed
+  - VoIP/telephony and Unified Communications infrastructure legitimately using STUN/TURN
+  - Recommendation - scope the rule to web/e-commerce server segments only, whitelist approved TURN provider FQDNs/IPs, and correlate with WebSocket (HybridWS) connections opened from checkout pages to unfamiliar hosts
+level: high
+tags:
+  - attack.collection
+  - attack.exfiltration
+  - attack.t1056.003
+  - attack.t1041
+  - attack.t1567
+  - attack.t1071.001
