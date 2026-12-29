@@ -1,0 +1,66 @@
+title: Cacti Unauthenticated Admin Account Creation via Nginx Path Info Auth Bypass
+id:
+status: draft
+description: |
+  Detects attempts to exploit a critical authentication bypass vulnerability in
+  Cacti network monitoring platform when deployed behind vulnerable Nginx
+  configurations. The flaw abuses Nginx PHP path-info handling so that
+  authentication checks are skipped, allowing unauthenticated attackers to
+  reach administrative endpoints such as user_admin.php and create new
+  administrator accounts. Successful exploitation enables full administrative
+  access and subsequent RCE chains (e.g., template/graph command injection
+  observed in related Cacti zero-day activity).
+references:
+  - https://thehackernews.com/2026/12/critical-cacti-flaw-lets-attackers.html
+  - https://github.com/advisories/GHSA-v3j4-242x-4vhx
+  - https://github.com/Cacti/cacti/security/advisories/GHSA-qpc4-4j9q-wc9g
+  - https://github.com/Cacti/documentation/blob/develop/Install-Under-Enterprise-Linux-LEMP.md
+  - https://thehackernews.com/2026/11/unpatched-cacti-zero-day-enables-rce-in.html
+author:
+date: 2026/12/08
+logsource:
+  category: webserver
+  product: nginx
+detection:
+  selection_method:
+    cs-method: 'POST'
+  selection_endpoint:
+    cs-uri-stem|contains:
+      - 'user_admin.php'
+      - 'user_group_admin.php'
+  selection_action:
+    cs-uri-query|contains:
+      - 'action=save'
+      - 'action=user_edit'
+      - 'action=add'
+  selection_creation_params:
+    cs-uri-query|contains:
+      - 'username='
+      - 'password='
+      - 'realm='
+  selection_path_info:
+    cs-uri-stem|re: '\.php/.+'
+  selection_success:
+    sc-status: 200
+  condition: >-
+    selection_method and selection_endpoint and
+    selection_creation_params and selection_success and
+    (selection_action or selection_path_info)
+falsepositives:
+  - Legitimate authenticated Cacti administrators creating new user accounts
+    via the web UI (user_admin.php?action=save)
+  - Automated configuration management or provisioning tools operating with
+    valid Cacti admin credentials
+  - Nginx rewrite configurations that legittimately produce URIs with a
+    path-info segment appended after .php
+  - Internal monitoring health checks that include the "cacti" string and
+    an unrelated query parameter named "username"
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.persistence
+  - attack.t1136.001
+  - attack.t1136.003
+  - attack.t1078.003
+  - cve.2026
