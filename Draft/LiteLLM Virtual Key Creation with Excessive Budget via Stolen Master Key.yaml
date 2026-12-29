@@ -1,0 +1,44 @@
+title: LiteLLM Virtual Key Creation with Excessive Budget via Stolen Master Key
+id: 
+status: draft
+description: Detects the creation or update of LiteLLM virtual keys with abnormally high spending budgets (e.g., $1,000,000+) - a technique observed in the React2Shell / MoonCrack campaign where attackers steal the LiteLLM master key and provision rogue virtual keys to hijack downstream LLM provider credentials for LLMjacking.
+references:
+  - https://thehackernews.com/2026/12/react2shell-attacker-steals-litellm.html
+  - https://www.security.com/threat-intelligence/mooncrack-ai-gateway-credential-theft
+  - https://thehackernews.com/2026/11/google-warns-llmjacking-attacks-are.html
+  - https://www.lupovis.io/blog/litellm-gateways-ai-provider-keys-two-crews
+author: 
+date: 2026-12-15
+logsource:
+  category: application
+  product: litellm
+detection:
+  selection_endpoint:
+    cs-method: 'POST'
+    cs-uri-path|endswith:
+      - '/key/generate'
+      - '/key/update'
+      - '/key/service-account/generate'
+      - '/key/regenerate'
+  selection_budget:
+    cs-body|re: '"max_budget"\s*:\s*(1000000|[1-9][0-9]{6,})'
+  selection_success:
+    sc-status: 200
+  condition: selection_endpoint and selection_budget and selection_success
+falsepositives:
+  - Legitimate LiteLLM administrators provisioning high-budget virtual keys for production workloads.
+  - Infrastructure-as-code (Terraform/Ansible) or CI/CD automation creating keys programmatically.
+  - Cost-analysis or load-testing activities in non-production environments.
+  - Whitelist known automation source IP ranges and trusted admin IPs, and correlate with change-management tickets or master key usage from known-good sources.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.credential_access
+  - attack.t1552.001
+  - attack.persistence
+  - attack.t1098
+  - attack.valid_accounts
+  - attack.t1078
+  - attack.resource_hijacking
+  - attack.t1496
