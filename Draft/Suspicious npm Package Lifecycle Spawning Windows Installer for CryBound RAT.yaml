@@ -1,0 +1,62 @@
+title: Suspicious npm Package Lifecycle Spawning Windows Installer for CryBound RAT
+id: ''
+status: draft
+description: Detects Windows process creation where an npm/node process spawns cmd, PowerShell, or msiexec with arguments referencing node_modules, CryRaster/CryBound, SVG files, or temp paths, consistent with a malicious npm package extracting and executing a hidden Windows installer.
+references:
+  - https://thehackernews.com/2026/12/cryraster-hides-64-mb-windows-installer.html
+  - https://github.com/ViniciusZanonato/crybound-cti/blob/master/README.en.md
+  - https://thehackernews.com/2022/10/lofygang-distributed-200-malicious-npm.html
+  - https://thehackernews.com/2026/04/brazilian-lofygang-resurfaces-after.html
+  - https://safedep.io/blog/adoptium-ci-secrets
+  - https://www.stepsecurity.io/blog/adoptium-ci-compromise-bot-accounts-release-secrets-azure-temurin
+  - https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html
+  - https://docs.npmjs.com/staged-publishing/
+  - https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/metadata
+author: ''
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\node.exe'
+      - '\npm.cmd'
+      - '\npm.exe'
+  selection_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\msiexec.exe'
+  selection_cli:
+    CommandLine|contains:
+      - 'node_modules'
+      - 'cryraster'
+      - 'crybound'
+      - '.svg'
+      - 'msiexec'
+      - 'AppData\Local\Temp'
+      - '\Temp\'
+  condition: selection_parent and selection_child and selection_cli
+fields:
+  - CommandLine
+  - ParentCommandLine
+  - ParentImage
+  - Image
+  - User
+  - CurrentDirectory
+falsepositives:
+  - Legitimate npm packages whose postinstall scripts invoke msiexec, cmd, or PowerShell for native dependency builds or installers.
+  - Trusted CI/CD build agents running allowlisted npm packages from known package scopes.
+  - Administrative scripts that launch installers from node_modules or temporary directories.
+  - Advise validating package provenance and allowlisting known package names, hashes, and signed installer paths.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1195.002
+  - attack.execution
+  - attack.t1059.003
+  - attack.t1204.002
+  - attack.defense_evasion
+  - attack.t1218.007
