@@ -1,0 +1,70 @@
+title: Suspicious Cryptanalysis Requests to AI/LLM Services (Gemini, Claude, ChatGPT)
+id:
+status: draft
+description: Detects attempts to abuse AI/LLM assistant services (Google Gemini, Anthropic Claude, OpenAI ChatGPT) for cryptanalysis, encryption cracking, or key recovery. Recent reports describe these vendors introducing dedicated safeguards to block the use of their models for breaking encryption, following threat intelligence on AI-assisted cryptanalysis and harvest-now-decrypt-later (HNDL) activity.
+references:
+  - https://thehackernews.com/2026/12/google-bans-use-of-gemini-to-crack.html
+  - https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini/
+  - https://thehackernews.com/2026/12/anthropic-bans-use-of-claude-ai-to.html
+  - https://thehackernews.com/2026/12/anthropic-and-openai-launch-new-ai.html
+  - https://www.ey.com/en_gl/insights/consulting/ai-joins-quantum-as-a-cryptography-and-cyber-threat
+  - https://www.weforum.org/stories/cybersecurity/ai-encryption-risk-what-comes-next
+  - https://www.paloaltonetworks.in/cyberpedia/harvest-now-decrypt-later-hndl
+  - https://engineering.fb.com/2026/12/21/security/accelerating-metas-migration-to-post-quantum-cryptography/
+author:
+date: 2026-12-22
+logsource:
+  category: application
+  product: ai_llm_service
+  service: api_request
+detection:
+  selection_provider:
+    service_name|contains:
+      - 'gemini'
+      - 'generativelanguage.googleapis.com'
+      - 'aiplatform.googleapis.com'
+      - 'claude'
+      - 'api.anthropic.com'
+      - 'chatgpt'
+      - 'api.openai.com'
+      - 'openai'
+      - 'anthropic'
+  selection_cryptanalysis:
+    request_body|contains:
+      - 'crack encryption'
+      - 'crack AES'
+      - 'crack RSA'
+      - 'decrypt without key'
+      - 'recover private key'
+      - 'recover encryption key'
+      - 'break ciphertext'
+      - 'break encryption'
+      - 'cryptanalysis'
+      - 'known plaintext attack'
+      - 'chosen ciphertext attack'
+      - 'chosen plaintext attack'
+      - 'differential cryptanalysis'
+      - 'linear cryptanalysis'
+      - 'integral cryptanalysis'
+      - 'key recovery attack'
+      - 'quantum cryptanalysis'
+      - "shor's algorithm"
+      - 'break elliptic curve'
+      - 'factor RSA modulus'
+      - 'decrypt AES key'
+      - 'reverse engineer cipher'
+      - 'bypass encryption'
+  condition: selection_provider and selection_cryptanalysis
+falsepositives:
+  - Authorized cryptography research and academic use (universities, research labs)
+  - Security auditors and penetration testers operating within an authorized scope
+  - Cryptography library developers, students, and CTF participants
+  - Automated encryption-testing and code-review tools
+  - Recommended whitelist: maintain an allowlist of approved internal researcher accounts, approved TLS/SSH testing tooling, and short-lived exceptions validated by the security team with ticket reference
+level: medium
+tags:
+  - attack.resource_development
+  - attack.t1588.001
+  - attack.t1587
+  - attack.t1040
+  - attack.t1567
