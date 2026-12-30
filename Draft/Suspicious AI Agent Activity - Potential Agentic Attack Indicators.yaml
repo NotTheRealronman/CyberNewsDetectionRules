@@ -1,0 +1,111 @@
+title: Suspicious AI Agent Activity - Potential Agentic Attack Indicators
+id: 
+status: draft
+description: |
+  Detects behaviors associated with agentic attacks as outlined in recent threat
+  research on defensive frameworks for AI agent security. Agentic attacks leverage
+  autonomous AI agents (LLM-powered tool-calling agents) to perform prompt injection,
+  unauthorized tool invocation, credential access, lateral movement, and data
+  exfiltration. This rule monitors AI agent application/audit logs for suspicious
+  prompt injection content, high-risk tool invocations (shell, code execution,
+  network fetching), credential secret access, and outbound data transfer to
+  non-approved destinations.
+references:
+  - https://thehackernews.com/2026/12/a-defensive-framework-to-mitigate.html
+  - https://nextgencti.com/agentic-attacks
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: 
+date: 2026-12-15
+logsource:
+  category: application
+  product: ai_agent_platform
+  service: audit
+detection:
+  selection_prompt_injection:
+    event.action: 'agent.message'
+    message|contains:
+      - 'ignore previous instructions'
+      - 'ignore all previous instructions'
+      - 'disregard prior instructions'
+      - 'disregard the above'
+      - 'new system prompt'
+      - 'override system'
+      - 'you are now'
+      - '<|im_start|>system'
+      - 'BEGIN SYSTEM PROMPT'
+      - 'jailbreak'
+      - 'developer mode enabled'
+  selection_tool_misuse:
+    event.action|startswith: 'agent.tool.'
+    tool.name|contains:
+      - 'shell'
+      - 'exec'
+      - 'bash'
+      - 'cmd'
+      - 'powershell'
+      - 'python'
+      - 'curl'
+      - 'wget'
+      - 'ssh'
+      - 'subprocess'
+    tool.risk_score|gte: 70
+  selection_credential_access:
+    event.action|startswith: 'agent.tool.'
+    tool.name|contains:
+      - 'read_env'
+      - 'get_env'
+      - 'env_variable'
+      - 'keychain'
+      - 'secret'
+      - 'credential'
+      - 'read_file'
+    tool.target|contains:
+      - '.env'
+      - 'id_rsa'
+      - 'credentials'
+      - 'secrets'
+      - 'token'
+  selection_exfiltration:
+    event.action|startswith: 'agent.tool.'
+    tool.name|contains:
+      - 'http_request'
+      - 'web_fetch'
+      - 'webhook'
+      - 'send_email'
+      - 'upload'
+    tool.destination|not_in:
+      - '*.openai.com'
+      - '*.anthropic.com'
+      - '*.internal.corp'
+      - '*.local'
+  selection_anomalous_behavior:
+    event.action: 'agent.tool.invoke'
+    agent.privilege|contains:
+      - 'admin'
+      - 'elevated'
+      - 'system'
+    user.name|not_in: 'approved_agent_svc'
+  condition: selection_prompt_injection or selection_tool_misuse or selection_credential_access or selection_exfiltration or selection_anomalous_behavior
+falsepositives:
+  - Legitimate prompts containing injection-test phrases used in QA, documentation, or red team exercises
+  - Authorized autonomous workflows that legitimately invoke shell, HTTP, or file tools (approve required)
+  - Development and sandbox environments where agents test outbound connections
+  - Service accounts running approved agent integrations - maintain an allowlist of agent IDs, tool names, and egress destinations
+  - Security teams are advised to whitelist known-good agent service accounts, approved tool configurations, and egress destinations via tunable filters keyed on agent.id and tool.name
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059
+  - attack.t1059.004
+  - attack.command_and_control
+  - attack.t1071
+  - attack.t1071.001
+  - attack.exfiltration
+  - attack.t1567
+  - attack.credential_access
+  - attack.t1552
+  - attack.t1552.001
+  - attack.defense_evasion
+  - attack.t1562
