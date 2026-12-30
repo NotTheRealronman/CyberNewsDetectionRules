@@ -1,0 +1,102 @@
+title: Suspicious UI-TARS MCP Server Exposure or Unauthenticated Command Execution
+id: ''
+status: draft
+description: Detects Node/npm processes launching UI-TARS or agent-tars MCP servers bound to all interfaces or with authentication disabled, as well as suspicious shell or download utility child processes spawned by those MCP server processes. This behavior is consistent with DNS rebinding exploitation of unauthenticated local MCP servers and arbitrary command execution in vulnerable UI-TARS npm packages.
+references:
+  - https://thehackernews.com/2026/12/hackers-exploit-cvss-100-bytedance-ui.html
+  - https://github.com/bytedance/UI-TARS-desktop
+  - https://pluto.security/blog/cvss-10-in-bytedance/
+  - https://pluto.security/blog/vicious-circle-owning-circlecis-mcp-server-with-a-filename-and-a-dns-record/
+  - https://pluto.security/blog/notebook-backdoor-jupyter-mcp-server/
+  - https://www.vulncheck.com/advisories/ui-tars-desktop-agent-infra-mcp-servers-bind-every-interface-without-authentication-exposing-arbitrary-command-execution
+  - https://www.aeon.fun/security/advisories/agent-tars-cli-unauthenticated-agent-access
+  - https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-w48q-cv73-mx4w
+author: ''
+date: 2026/05/08
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\node.exe'
+      - '\npm.cmd'
+      - '\npx.cmd'
+      - '/node'
+      - '/npm'
+      - '/npx'
+    ParentCommandLine|contains:
+      - 'UI-TARS'
+      - 'ui-tars'
+      - 'agent-tars'
+      - 'mcp'
+  selection_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\bash.exe'
+      - '\wsl.exe'
+      - '\curl.exe'
+      - '\wget.exe'
+      - '/sh'
+      - '/bash'
+      - '/curl'
+      - '/wget'
+  selection_img:
+    Image|endswith:
+      - '\node.exe'
+      - '\npm.cmd'
+      - '\npx.cmd'
+      - '/node'
+      - '/npm'
+      - '/npx'
+  selection_agent:
+    CommandLine|contains:
+      - 'UI-TARS'
+      - 'ui-tars'
+      - 'agent-tars'
+      - '@bytedance/ui-tars'
+  selection_mcp:
+    CommandLine|contains:
+      - 'mcp'
+      - 'modelcontextprotocol'
+      - 'mcp-server'
+  selection_exposure:
+    CommandLine|contains:
+      - '0.0.0.0'
+      - '--host 0.0.0.0'
+      - '--host=0.0.0.0'
+      - '--bind 0.0.0.0'
+      - '--bind=0.0.0.0'
+      - '--listen 0.0.0.0'
+      - 'HOST=0.0.0.0'
+      - '0.0.0.0:'
+      - '[::]'
+  selection_noauth:
+    CommandLine|contains:
+      - '--no-auth'
+      - 'AUTH_DISABLED'
+      - 'DISABLE_AUTH'
+      - 'ALLOW_ORIGIN=*'
+      - '--allow-origin *'
+      - 'CORS=*'
+  condition: (selection_parent and selection_child) or (selection_img and selection_agent and selection_mcp and (selection_exposure or selection_noauth))
+falsepositives:
+  - Legitimate UI-TARS or agent-tars MCP server development, debugging, testing, or CI jobs.
+  - Authorized container, VM, or isolated lab use that intentionally binds MCP services to 0.0.0.0.
+  - Administrative scripts using no-auth flags in a controlled environment.
+  - Whitelist exact command lines, package paths, parent/child process pairs, and service accounts for approved UI-TARS/agent-tars deployments.
+  - Require MCP servers to bind to 127.0.0.1 or localhost and enable authentication where supported; monitor npm package versions and restrict outbound shell/download activity from Node processes.
+level: critical
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059
+  - attack.t1059.007
+  - attack.discovery
+  - attack.t1046
+  - attack.command_and_control
+  - attack.t1071
