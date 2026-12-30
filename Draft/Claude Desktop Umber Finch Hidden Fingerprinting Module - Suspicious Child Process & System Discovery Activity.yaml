@@ -1,0 +1,90 @@
+title: Claude Desktop "Umber Finch" Hidden Fingerprinting Module - Suspicious Child Process & System Discovery Activity
+id:
+status: draft
+description: |
+    Detects suspicious process activity consistent with the hidden "Umber Finch"
+    anti-fraud/fingerprinting module that was bundled within Anthropic's Claude
+    Desktop application. According to public reporting and analysis, the module
+    silently enumerated running processes, queried registry / filesystem locations
+    for competitor AI tooling (e.g., OpenAI/ChatGPT, Cursor, Windsurf, Copilot,
+    Gemini, Perplexity), gathered device identifiers, and installed additional
+    artifacts without explicit user consent. The rule baselines expected
+    Claude.exe behavior and flags discovery/shell invocations originating from
+    the Claude Desktop process tree.
+references:
+    - https://thehackernews.com/2026/12/anthropic-removes-hidden-claude-desktop.html
+    - https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude
+    - https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/device-check-umber-finch-conclusions.md
+    - https://objective-see.org/blog/blog_0x8B.html
+    - https://www.axios.com/2026/12/29/anthropic-backlash-claude-secret-tracking-tool
+    - https://x.com/WildVariable01/status/2137028909870858703
+    - https://x.com/kaepora/status/2137822055579971752
+    - https://x.com/WhileTravelling/status/2137822727222231256
+    - https://www.reddit.com/r/singularity/comments/1yw8c4o/update_on_the_intrusive_claude_desktop_scanner/
+    - https://www.reddit.com/r/ClaudeAI/comments/1yvfv1d/umber_finch_claude_desktop_literally_installs/
+    - https://www.reddit.com/r/Anthropic/comments/1yvlxz7/anthropic_engineer_confirms_putting_a_trojan_in/
+    - https://www.reddit.com/r/Anthropic/comments/1yw3a42/it_wasnt_just_your_pc_anthropic_confirms_claudes/
+    - https://www.reddit.com/r/claude/comments/1yvhthd/anthropic_and_the_spyware_situation_that_surfaced/
+author:
+date: 2026/12/29
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_parent:
+        ParentImage|endswith:
+            - '\claude.exe'
+            - '\Claude.exe'
+    selection_discovery_child:
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\wmic.exe'
+            - '\tasklist.exe'
+            - '\reg.exe'
+            - '\sc.exe'
+            - '\nslookup.exe'
+            - '\curl.exe'
+            - '\certutil.exe'
+            - '\bitsadmin.exe'
+            - '\mshta.exe'
+    selection_fingerprint_keywords:
+        CommandLine|contains:
+            - 'CurrentVersion\Uninstall'
+            - 'OpenAI'
+            - 'ChatGPT'
+            - 'Cursor'
+            - 'Windsurf'
+            - 'GitHub Copilot'
+            - 'Gemini'
+            - 'Perplexity'
+            - 'AppData\Local\Programs'
+            - 'AppData\Roaming'
+            - 'HKLM\SOFTWARE'
+            - 'HKU\S-1-5-21'
+            - 'Get-Process'
+            - 'Get-CimInstance'
+            - 'Win32_Process'
+            - 'browser'
+            - 'machineGuid'
+            - 'MachineGuid'
+    condition: selection_parent and (selection_discovery_child or selection_fingerprint_keywords)
+falsepositives:
+    - Legitimate user or developer workflows where Claude Desktop invokes shell commands via MCP (Model Context Protocol) servers or the "computer use" / tool-use features.
+    - Official Claude Desktop auto-updates (claude-updater.exe), telemetry, or crash reporters invoking system utilities.
+    - Enterprises with whitelisted Claude Desktop install paths, signed binaries, and approved MCP tooling – add these to ParentImage/Image allow-lists.
+    - IT teams should baseline normal Claude.exe child processes per environment and exclude signed, vendor-approved child binaries (check Authenticode signature and known Anthropic publisher).
+level: high
+tags:
+    - attack.discovery
+    - attack.t1046
+    - attack.t1057
+    - attack.t1082
+    - attack.t1083
+    - attack.t1012
+    - attack.t1518
+    - attack.t1005
+    - attack.t1552.001
+    - attack.exfiltration
+    - attack.t1041
