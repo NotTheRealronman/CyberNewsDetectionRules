@@ -1,0 +1,57 @@
+title: "Deprecated Cryptographic Algorithm and P-256 CA Key Usage Detected in TLS Traffic"
+id: ""
+status: draft
+description: >
+  Detects TLS sessions using deprecated TLS versions, weak cipher suites, or legacy P-256/ECDSA
+  elliptic-curve parameters associated with NSA/CISA/NCSC post-quantum cryptographic transition
+  guidance and Chrome P-256 CA key distrust.
+references:
+  - "https://thehackernews.com/2026/12/nsa-cisa-urge-immediate-action-on-3.html"
+  - "https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition"
+  - "https://csrc.nist.gov/projects/crypto-transitions/timelines"
+  - "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/"
+  - "https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html"
+  - "https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html"
+  - "https://www.ncsc.gov.uk/news/statement-on-algorithms-requiring-post-quantum-cryptography-migration"
+  - "https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ"
+author: ""
+date: 2026-05-09
+logsource:
+  category: network
+  product: zeek
+  service: ssl
+detection:
+  selection_deprecated_tls:
+    version:
+      - SSLv3
+      - TLSv10
+      - TLSv11
+      - TLSv1.0
+      - TLSv1.1
+  selection_weak_cipher:
+    cipher|contains:
+      - RC4
+      - 3DES
+      - DES
+      - NULL
+      - MD5
+      - SHA1
+      - EXPORT
+      - anon
+  selection_p256_curve:
+    curve|contains:
+      - prime256v1
+      - secp256r1
+      - P-256
+      - P256
+  condition: selection_deprecated_tls or selection_weak_cipher or selection_p256_curve
+falsepositives:
+  - Legitimate legacy clients or internal test systems that still negotiate deprecated TLS versions or ciphers.
+  - P-256/ECDSA certificates used by internal or non-public CAs pending migration.
+  - Security scanners or cryptographic inventory tools reporting TLS/certificate posture.
+  - Whitelist known internal CA subjects, internal server names, and approved legacy migration endpoints.
+level: high
+tags:
+  - attack.t1600
+  - attack.t1573
+  - attack.t1557
