@@ -1,0 +1,108 @@
+title: HaloPSA Halo2Shell Anonymous Ticket API Abuse
+id: ""
+status: draft
+description: >
+  Detects successful HaloPSA/HaloITSM Ticket API activity consistent with
+  pre-disclosure Halo2Shell exploitation and anonymous/public ticket creation.
+  The rule looks for ticket API endpoints combined with anonymous/public
+  indicators or automated write access from scripting user agents.
+references:
+  - https://thehackernews.com/2026/12/ai-assisted-hackers-abused-halopsa.html
+  - https://www.lupovis.io/blog/halo2shell-numa-anonymous-tickets-24-days-before
+  - https://www.lupovis.io/blog/ai-agent-ukraine-police-network-municipal-platform-breach
+  - https://thehackernews.com/2026/12/halo-confirms-hackers-are-exploiting.html
+  - https://www.cve.org/CVERecord?id=CVE-2026-160777
+  - https://www.usehalo.com/checking-for-a-halo2shell-exploit
+  - https://www.cve.org/CVERecord?id=CVE-2026-160778
+  - https://threatdefence.com/article/halo2shell-cve-2026-160777-halopsa-haloitsm-patching-hunting
+  - https://status.haloservicesolutions.com/pages/63ef45da7ee94905308a1a4a
+  - https://thehackernews.com/2026/12/halo-confirms-hackers-are-exploiting.html
+  - https://www.lupovis.io/blog/papercut-halo2shell-monero-crew-p2s
+  - https://thehackernews.com/2026/12/papercut-ships-urgent-patches-after.html
+  - https://www.lupovis.io/blog/activemq-ai-agent-alfresco-before-cve-2026-149118
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026/05/08
+logsource:
+  category: webserver
+  product: halopsa
+  service: api
+  definition: 'HaloPSA/HaloITSM Ticket API access logs from reverse proxy, IIS, or application audit logging.'
+detection:
+  selection_ticket_api:
+    cs-method:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+    cs-uri-stem|contains:
+      - '/api/Ticket'
+      - '/api/Tickets'
+      - '/api/v1/Ticket'
+      - '/api/v1/Tickets'
+      - '/api/v2/Ticket'
+      - '/api/v2/Tickets'
+      - '/api/AnonymousTicket'
+      - '/api/Ticket/Anonymous'
+      - '/api/public-ticket'
+  selection_write_method:
+    cs-method:
+      - POST
+      - PUT
+      - PATCH
+  selection_success:
+    sc-status:
+      - 200
+      - 201
+      - 202
+      - 204
+  selection_anonymous_query:
+    cs-uri-query|contains:
+      - 'anonymous=true'
+      - 'anonymous=1'
+      - 'isAnonymous=true'
+      - 'isAnonymous=1'
+      - 'is_anonymous=true'
+      - 'is_anonymous=1'
+      - 'public=true'
+      - 'public=1'
+      - 'ticketType=anonymous'
+      - 'ticketType=Anonymous'
+      - 'ticket_type=anonymous'
+      - 'createdBy=0'
+      - 'created_by=0'
+      - 'userId=0'
+      - 'user_id=0'
+      - 'unauthenticated=true'
+      - 'unauthenticated=1'
+  selection_anonymous_path:
+    cs-uri-stem|contains:
+      - '/AnonymousTicket'
+      - '/Ticket/Anonymous'
+      - '/anonymous-ticket'
+      - '/public-ticket'
+      - '/PublicTicket'
+  selection_automated_ua:
+    cs-user-agent|contains:
+      - 'python-requests'
+      - 'python-urllib'
+      - 'curl'
+      - 'Go-http-client'
+      - 'Powershell'
+      - 'PowerShell'
+      - 'axios'
+      - 'okhttp'
+      - 'Java/'
+      - 'Numa'
+      - 'AI-Agent'
+  condition: selection_ticket_api and selection_success and (selection_anonymous_query or selection_anonymous_path or (selection_automated_ua and selection_write_method))
+falsepositives:
+  - Legitimate API integrations and service-account automation using OAuth tokens or API keys.
+  - Public ticket forms, monitoring checks, and authorized ticket imports from trusted IPs.
+  - Administrative scripts or CI/CD jobs using curl, PowerShell, Python, or other automation against HaloPSA APIs.
+  - Whitelist known integration source IPs, API client IDs, authenticated service accounts, and approved user agents; review anonymous/public ticket settings.
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.t1133
