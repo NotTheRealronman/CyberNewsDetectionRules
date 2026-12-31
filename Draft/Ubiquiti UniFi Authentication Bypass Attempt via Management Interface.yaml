@@ -1,0 +1,47 @@
+title: Ubiquiti UniFi Authentication Bypass Attempt via Management Interface
+id: ""
+status: draft
+description: Detects HTTP POST requests to UniFi management or authentication endpoints returning HTTP 200, or log messages indicating authentication bypass, unauthorized administrative access, or session-token manipulation. This is related to Ubiquiti Security Advisory Bulletin 075 for a critical authentication bypass vulnerability affecting UniFi routers, gateways, and firewalls.
+references:
+  - https://thehackernews.com/2026/12/ubiquiti-patches-critical.html
+  - https://community.ui.com/releases/Security-Advisory-Bulletin-075/b532d872-07a2-4281-aa7a-c276010e5ee6
+author: ""
+date: 2026/05/09
+logsource:
+  category: webserver
+  product: unifi
+  service: auth
+detection:
+  selection_keywords:
+    message|contains:
+      - 'authentication bypass'
+      - 'auth bypass'
+      - 'bypass authentication'
+      - 'unauthorized access'
+      - 'invalid session'
+      - 'session token'
+      - 'admin login'
+      - 'administrative login'
+      - 'login failed'
+  selection_http:
+    cs-method: 'POST'
+    cs-uri-stem|contains:
+      - '/api/login'
+      - '/api/auth'
+      - '/login'
+      - '/api/s/default/cmd'
+      - '/proxy/network/api'
+  selection_status:
+    sc-status: 200
+  condition: selection_keywords or (selection_http and selection_status)
+falsepositives:
+  - Legitimate administrative authentication and session refresh activity
+  - Automated UniFi controller, gateway, or device management health checks
+  - Firmware management, backup, or monitoring jobs from trusted management hosts
+  - Whitelist known management IP addresses, expected administrator usernames, and approved automation; correlate alerts with change tickets before suppression
+level: critical
+tags:
+  - attack.initial_access
+  - attack.persistence
+  - attack.t1190
+  - attack.t1078
