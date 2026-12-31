@@ -1,0 +1,94 @@
+title: Unauthorized Exfiltration of AI Model Code and Artifacts from Google Cloud AI Testing Environment
+id:
+status: draft
+description: >
+  Detects anomalous bulk access and exfiltration of AI/ML model artifacts, training datasets,
+  and source code from Google Cloud AI Platform, Artifact Registry, and Cloud Storage in a
+  Google testing/sandbox environment. The rule correlates high-volume or unusual-principal
+  read/download operations against model storage buckets and AI Platform services, along with
+  attempts to alter logging/audit configuration that would hide the exfiltration. The activity
+  aligns with the December 2026 confirmed theft of Gemini 4 AI model code where threat actors
+  accessed a Google testing environment and exfiltrated model assets during the holiday period.
+references:
+  - https://thehackernews.com/2026/12/google-confirms-hackers-stole-gemini-4.html
+  - https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment/
+  - https://thehackernews.com/2026/10/googles-gemini-4-carbon-leads.html
+  - https://arxiv.org/abs/2504.13146
+  - https://thehackernews.com/2025/10/googles-new-ai-doesnt-just-find.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author:
+date: 2026-12-15
+logsource:
+  product: gcp
+  service: gcp.audit
+detection:
+  selection_model_access:
+    protoPayload.@type: 'type.googleapis.com/google.cloud.audit.AuditLog'
+    protoPayload.methodName|startswith:
+      - 'google.cloud.aiplatform.v1.ModelService'
+      - 'google.cloud.aiplatform.v1.EndpointService'
+      - 'google.cloud.aiplatform.v1.DatasetService'
+      - 'google.devtools.artifactregistry.v1.ArtifactRegistry'
+      - 'google.cloud.aiplatform.v1beta1.ModelService'
+  selection_storage_bulk:
+    protoPayload.@type: 'type.googleapis.com/google.cloud.audit.AuditLog'
+    protoPayload.methodName:
+      - 'storage.objects.get'
+      - 'storage.objects.list'
+      - 'storage.objects.copy'
+      - 'storage.objects.compose'
+    protoPayload.requestMetadata.callerSuppliedUserAgent|contains:
+      - 'gcloud'
+      - 'gsutil'
+      - 'curl'
+      - 'python-requests'
+      - 'boto3'
+  selection_audit_tamper:
+    protoPayload.@type: 'type.googleapis.com/google.cloud.audit.AuditLog'
+    protoPayload.methodName:
+      - 'google.logging.v2.ConfigServiceV2.DeleteSink'
+      - 'google.logging.v2.ConfigServiceV2.UpdateSink'
+      - 'google.cloud.audit.v1.AuditConfigService.UpdateProjectAuditConfig'
+      - 'SetIamPolicy'
+    protoPayload.serviceName:
+      - 'logging.googleapis.com'
+      - 'cloudresourcemanager.googleapis.com'
+  selection_iam_abuse:
+    protoPayload.@type: 'type.googleapis.com/google.cloud.audit.AuditLog'
+    protoPayload.methodName:
+      - 'google.iam.admin.v1.CreateServiceAccountKey'
+      - 'google.iam.admin.v1.CreateServiceAccount'
+      - 'SetIamPolicy'
+    protoPayload.authenticationInfo.principalEmail|contains:
+      - 'test-environment'
+      - 'sandbox'
+      - 'staging'
+  filter_known_pipeline:
+    protoPayload.authenticationInfo.principalEmail|endswith:
+      - '@google.com'
+  filter_service_account_ci:
+    protoPayload.authenticationInfo.principalEmail|contains:
+      - 'ci-pipeline'
+      - 'build-service'
+  condition: >
+    (selection_model_access or selection_storage_bulk or selection_audit_tamper or selection_iam_abuse)
+    and not filter_known_pipeline
+    and not filter_service_account_ci
+  timeframe: 1h
+false_positives:
+  - Legitimate ML engineering and CI/CD pipelines performing bulk model artifact downloads, dataset reads, or Artifact Registry pulls.
+  - Authorized security testing or red team activity within the Google testing environment.
+  - Automated backup jobs reading Cloud Storage buckets containing model assets.
+  - Service accounts performing expected IAM and audit configuration changes during environment provisioning.
+  - To reduce noise, IT/security teams should whitelist approved service account emails, expected User-Agent strings from internal ML tooling, and known maintenance windows; alert reviewers should confirm the principal, source IP, and data volume before escalating.
+level: high
+tags:
+  - attack.exfiltration
+  - attack.t1530
+  - attack.t1567
+  - attack.t1567.002
+  - attack.t1562.008
+  - attack.t1098
+  - attack.t1078
+  - attack.initial-access
+  - attack.impact
