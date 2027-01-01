@@ -1,0 +1,64 @@
+title: Deprecated Cryptographic Algorithm and P-256 Certificate Usage Detection (Post-Quantum Migration)
+id: 
+status: draft
+description: |
+  Detects the use of deprecated cryptographic algorithms and legacy certificate key types
+  (RSA, ECDSA P-256/secp256r1, SHA-1 signatures, classical key-exchange ciphers) that
+  NSA, CISA, NCSC, and NIST have flagged for immediate migration to post-quantum cryptography.
+  The rule inspects TLS handshakes and certificate metadata exposed in webserver/TLS logs
+  to identify systems still relying on quantum-vulnerable cryptography and CA-issued P-256
+  keys that modern browsers (e.g., Google Chrome) are set to distrust. Detecting continued
+  use of these algorithms highlights cryptographic systems that must be prioritized for
+  PQC migration and may indicate downgrade or interception opportunities for adversaries.
+references:
+  - https://thehackernews.com/2026/12/nsa-cisa-urge-immediate-action-on-3.html
+  - https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition
+  - https://csrc.nist.gov/projects/crypto-transitions/timelines
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
+  - https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+  - https://www.ncsc.gov.uk/news/statement-on-algorithms-requiring-post-quantum-cryptography-migration
+author: 
+date: 2026/12/05
+logsource:
+  category: webserver
+  product: 
+  service: tls
+detection:
+  selection_weak_sig:
+    tls.signature_algorithm|contains:
+      - 'sha1'
+      - 'SHA1'
+      - 'RSA'
+      - 'ECDSA'
+      - 'MD5'
+  selection_weak_cipher:
+    tls.cipher|contains:
+      - 'TLS_RSA_'
+      - 'TLS_ECDHE_RSA_'
+      - 'TLS_ECDHE_ECDSA_'
+      - 'TLS_DHE_RSA_'
+      - 'TLS_DHE_ECDSA_'
+  selection_p256_key:
+    tls.certificate.curve|contains:
+      - 'prime256v1'
+      - 'secp256r1'
+      - 'P-256'
+  selection_classical_kex:
+    tls.key_exchange|contains:
+      - 'ECDHE'
+      - 'DHE'
+      - 'RSA'
+      - 'ECDH'
+  condition: selection_weak_sig and (selection_weak_cipher or selection_p256_key or selection_classical_kex)
+falsepositives:
+  - Legacy internal services that have not yet completed PQC migration
+  - Vulnerability scanners, monitoring agents, or health-check probes
+  - Environments where TLS cipher suites are negotiated for backward compatibility with old clients
+  - Non-production / test traffic
+  - IT team should whitelist known approved internal endpoints, sanctioned PQC pilot endpoints, and validated legacy services under an approved migration plan
+level: medium
+tags:
+  - attack.t1573
+  - attack.t1600
+  - attack.t1557
