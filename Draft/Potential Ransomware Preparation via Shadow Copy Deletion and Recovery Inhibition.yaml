@@ -1,0 +1,50 @@
+title: Potential Ransomware Preparation via Shadow Copy Deletion and Recovery Inhibition
+id: ""
+status: draft
+description: Detects Windows process command lines commonly used by ransomware operators, including automated or AI-assisted ransomware, to delete volume shadow copies, disable Windows recovery, remove backup catalogs, clear event logs, and wipe free space before encryption.
+references:
+  - https://thehackernews.com/2027/01/threatsday-fbi-data-breach-record.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026/05/07
+logsource:
+  category: process_creation
+  product: windows
+  service: sysmon
+detection:
+  selection_shadow_copy:
+    CommandLine|contains:
+      - 'vssadmin delete shadows'
+      - 'vssadmin.exe delete shadows'
+      - 'wmic shadowcopy delete'
+      - 'wmic.exe shadowcopy delete'
+  selection_recovery:
+    CommandLine|contains:
+      - 'bcdedit /set {default} recoveryenabled no'
+      - 'bcdedit.exe /set {default} recoveryenabled no'
+      - 'bcdedit /set {default} bootstatuspolicy ignoreallfailures'
+      - 'bcdedit.exe /set {default} bootstatuspolicy ignoreallfailures'
+      - 'wbadmin delete catalog -quiet'
+      - 'wbadmin.exe delete catalog -quiet'
+  selection_log_clear:
+    CommandLine|contains:
+      - 'wevtutil cl'
+      - 'wevtutil.exe cl'
+      - 'Clear-EventLog'
+  selection_cipher:
+    CommandLine|contains:
+      - 'cipher /w:'
+      - 'cipher.exe /w:'
+  condition: selection_shadow_copy or selection_recovery or selection_log_clear or selection_cipher
+falsepositives:
+  - Legitimate backup, recovery, or disk-cleanup scripts
+  - Authorized administrative troubleshooting by IT staff
+  - Endpoint management tools performing volume shadow copy or event log maintenance
+  - Whitelist known parent processes, scripts, service accounts, and command-line hashes
+level: high
+tags:
+  - attack.impact
+  - attack.t1486
+  - attack.t1490
+  - attack.defense_evasion
+  - attack.t1070.001
