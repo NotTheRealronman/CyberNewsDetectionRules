@@ -1,0 +1,92 @@
+title: Suspicious Automated Access to AI Model APIs - Potential AI Source Code / Model Theft
+id:
+status: draft
+description: >
+  Detects anomalous, automated access patterns against AI model and source-code
+  APIs that resemble the threat activity described in the attacks against
+  Google Gemini 4, Anthropic, and Mistral AI. In these incidents, threat actors
+  attempted to obtain proprietary AI source code and model artifacts, typically
+  by abusing compromised credentials, tokens, or exposed internal endpoints to
+  enumerate and bulk-download model data. This rule flags high-frequency or
+  scripted (non-browser) GET/POST access to internal model, source, key, and
+  token endpoints from a single source that results in HTTP 200, which is
+  consistent with the recon + collection + exfiltration stages observed.
+references:
+  - https://thehackernews.com/2026/12/anthropic-also-faced-cyberattack.html
+  - https://thehackernews.com/2026/12/google-confirms-hackers-stole-gemini-4.html
+  - https://www.reuters.com/business/media-telecom/anthropic-saw-unsuccessful-hacking-attempts-around-same-time-google-ai-breach-2026-12-30/
+  - https://x.com/DarioAmodei/status/2138418069097906601
+  - https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm
+  - https://thehackernews.com/2026/12/intruder-breached-mistral-ais-vibe.html
+author:
+date: 2026-01-01
+logsource:
+  category: webserver
+  product: generic
+  service: access
+detection:
+  selection_uri:
+    cs-uri-stem|contains:
+      - '/api/v1/models'
+      - '/api/v1/model'
+      - '/v1/models'
+      - '/api/internal/models'
+      - '/api/internal/source'
+      - '/api/internal/weights'
+      - '/api/internal/keys'
+      - '/api/internal/tokens'
+      - '/api/internal/config'
+      - '/api/source'
+      - '/api/keys'
+      - '/api/tokens'
+      - '/internal/checkpoints'
+      - '/training-data'
+      - '/model-weights'
+  selection_status:
+    sc-status: 200
+  selection_method:
+    cs-method:
+      - 'GET'
+      - 'POST'
+  selection_ua_scripted:
+    cs-user-agent|contains:
+      - 'python-requests'
+      - 'python-urllib'
+      - 'curl/'
+      - 'Wget/'
+      - 'Go-http-client'
+      - 'axios/'
+      - 'node-fetch'
+      - 'HTTPie'
+      - 'Scrapy'
+      - 'PostmanRuntime'
+  selection_ua_empty:
+    cs-user-agent: ''
+  condition: >
+    selection_uri and selection_status and selection_method and
+    (selection_ua_scripted or selection_ua_empty)
+falsepositives:
+  - Legitimate internal CI/CD pipelines or MLOps automation that call model
+    and source APIs with scripted user-agents (python-requests, curl, etc.).
+    Recommend whitelisting by source IP, API key owner, and approved UA list.
+  - Authorized red-team or penetration-test traffic executed with written
+    approval. Recommend tagging your internal testing IPs and API keys.
+  - Monitoring / observability agents scraping /v1/models endpoint for
+    inventory. Recommend whitelisting known agent UAs and source ranges.
+  - Load balancer or WAF health checks that hit model endpoints without a
+    user-agent string. Whitelist health-check source IPs.
+  - IT teams should provide approved API consumers, source IP ranges, and
+    expected user-agents to build an allow-list before tuning the rule.
+level: medium
+tags:
+  - attack.credential_access
+  - attack.t1078
+  - attack.t1078.004
+  - attack.collection
+  - attack.t1213
+  - attack.t1213.003
+  - attack.exfiltration
+  - attack.t1567
+  - attack.t1567.002
+  - attack.initial_access
+  - attack.t1190
