@@ -1,0 +1,92 @@
+title: GitHub Actions CI/CD Workflow Compromise Attempt
+id: ""
+status: draft
+description: Detects suspicious GitHub Actions activity consistent with exploitation of a CI/CD workflow flaw, including unauthorized workflow file modifications, dangerous workflow triggers, overprivileged token usage, expression injection patterns, and secret exfiltration attempts.
+references:
+  - https://thehackernews.com/2026/12/github-rushes-to-fix-flaw-that-could.html
+  - https://docs.github.com/en/actions/get-started/understand-github-actions
+  - https://x.com/Vlad_GitHub/status/2138433630821396500
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026-05-07
+logsource:
+  category: web
+  product: github
+  service: actions
+detection:
+  selection_workflow_action:
+    action|contains:
+      - 'workflow'
+  selection_workflow_event:
+    event|contains:
+      - 'workflow'
+      - 'pull_request'
+      - 'push'
+  selection_suspicious_trigger:
+    workflow_event|contains:
+      - 'pull_request_target'
+      - 'workflow_run'
+      - 'issue_comment'
+      - 'repository_dispatch'
+  selection_suspicious_expression:
+    workflow_log|contains:
+      - 'github.event.issue.title'
+      - 'github.event.issue.body'
+      - 'github.event.pull_request.title'
+      - 'github.event.pull_request.body'
+      - 'github.event.comment.body'
+      - 'github.head_ref'
+      - 'github.event.pull_request.head.ref'
+      - 'github.event.pull_request.head.sha'
+      - 'inputs.'
+  selection_privileged_token:
+    token_permissions|contains:
+      - 'write-all'
+      - 'contents: write'
+      - 'packages: write'
+      - 'id-token: write'
+      - 'actions: write'
+      - 'pull-requests: write'
+  selection_secret_exfil:
+    workflow_log|contains:
+      - 'GITHUB_TOKEN'
+      - 'ACTIONS_RUNTIME_TOKEN'
+      - 'secrets.'
+      - 'printenv'
+      - 'env |'
+      - 'base64'
+      - 'curl '
+      - 'wget '
+      - 'webhook.site'
+      - 'ngrok'
+      - 'burpcollaborator'
+      - 'interact.sh'
+      - 'oast.'
+      - 'pastebin.com'
+      - 'transfer.sh'
+  condition: (selection_workflow_action or selection_workflow_event) and 1 of selection_suspicious_*
+fields:
+  - actor
+  - repo
+  - workflow_name
+  - workflow_file
+  - event
+  - head_branch
+  - run_id
+falsepositives:
+  - Legitimate CI/CD workflow updates and administrative changes by repository maintainers.
+  - Trusted automation bots such as Dependabot or Renovate and approved GitHub Actions workflows.
+  - Scheduled or authorized workflow runs using pull_request_target, workflow_run, or issue_comment triggers.
+  - Legitimate secret management, environment inspection, and artifact upload activity.
+  - Recommend whitelisting by repository, actor, workflow name, branch, and approved change ticket.
+level: high
+tags:
+  - attack.initial_access
+  - attack.persistence
+  - attack.credential_access
+  - attack.exfiltration
+  - attack.t1195.002
+  - attack.t1078
+  - attack.t1552.001
+  - attack.t1567
+  - attack.t1059
