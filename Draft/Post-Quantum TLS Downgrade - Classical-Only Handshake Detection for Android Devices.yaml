@@ -1,0 +1,43 @@
+title: Post-Quantum TLS Downgrade / Classical-Only Handshake Detection for Android Devices
+id: 
+status: draft
+description: Detects TLS 1.3 handshakes negotiating classical ECDHE curves (x25519, secp256r1/P-256, secp384r1, secp521r1) rather than the X25519MLKEM768 post-quantum hybrid key-exchange group promoted by Google's Android 12+ post-quantum TLS rollout. Continued classical-only negotiation can indicate on-path TLS interception, downgrade attack, or unsupported middleboxes, exposing otherwise PQ-capable Android traffic to harvest-now-decrypt-later collection as warned by NSA/CISA and NCSC. Because Zeek TLS logs do not carry a direct client-OS identifier, correlate hits against Android device inventory, JA3/JA3S fingerprints, or endpoint EDR telemetry.
+references:
+  - https://thehackernews.com/2026/12/google-rolls-out-post-quantum-tls.html
+  - https://developer.android.com/blog/posts/securing-androids-network-connections-for-the-quantum-era
+  - https://blog.google/security/post-quantum-security-on-android/
+  - https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
+  - https://www.ncsc.gov.uk/news/statement-on-algorithms-requiring-post-quantum-cryptography-migration
+  - https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html
+author: 
+date: 2025-12-01
+logsource:
+  category: firewall
+  product: zeek
+  service: tls
+detection:
+  selection_tls13:
+    version: 'TLSv13'
+  selection_classical_curves:
+    curve:
+      - 'x25519'
+      - 'secp256r1'
+      - 'prime256v1'
+      - 'secp384r1'
+      - 'secp521r1'
+  selection_established:
+    established: true
+  condition: selection_tls13 and selection_classical_curves and selection_established
+falsepositives:
+  - Endpoints or destinations whose TLS stacks have not yet implemented the X25519MLKEM768 hybrid group (expected during the rollout window).
+  - Legitimate TLS-inspecting proxies, load balancers, or middleboxes that terminate and re-originate classical TLS.
+  - Non-Android clients negotiating classical TLS 1.3 with the same destination (verify via JA3/JA3S or device inventory before actioning).
+  - Internal legacy services that do not yet advertise post-quantum key shares.
+  - Whitelisting advice for IT teams - enumerate known appliance/proxy egress IPs, document internal hosts pending PQ migration, and pre-seed exclusions for these before enabling the rule at higher severity.
+level: low
+tags:
+  - attack.collection
+  - attack.t1040
+  - attack.credential_access
+  - attack.t1557
+  - attack.resource_development
