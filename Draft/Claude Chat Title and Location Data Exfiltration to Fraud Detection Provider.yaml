@@ -1,0 +1,60 @@
+title: Claude Chat Title and Location Data Exfiltration to Fraud Detection Provider
+id: ''
+status: draft
+description: >-
+  Detects outbound HTTP POST requests that transmit Claude chat titles and
+  location-related metadata to external fraud-prevention or risk-scoring
+  endpoints. This rule is based on reports that Anthropic shared Claude chat
+  titles and location data with a fraud detection provider for an extended
+  period.
+references:
+  - 'https://thehackernews.com/2027/01/anthropic-admits-sharing-claude-chat.html'
+  - 'https://thehackernews.com/2026/12/anthropic-removes-hidden-claude-desktop.html'
+  - 'https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider'
+  - 'https://x.com/DavidRBellamy/status/2138458339247833340'
+  - 'https://symbolic.software/blog/2026-12-29-umber-finch/'
+  - 'https://www.linkedin.com/feed/update/urn:li:activity:7544588472129552384/'
+  - 'https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass'
+  - 'https://symbolic.software/blog/2026-12-30-whatsapp/'
+  - 'https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ'
+author: ''
+date: 2026/05/07
+logsource:
+  category: proxy
+  product: claude
+  service: http
+detection:
+  selection_method:
+    cs-method: 'POST'
+  selection_destination:
+    cs-host|contains:
+      - 'sift'
+      - 'siftscience'
+      - 'persona'
+      - 'incode'
+      - 'fraud'
+      - 'risk'
+  selection_sensitive_fields:
+    cs-uri|contains:
+      - 'chat_title'
+      - 'chatTitle'
+      - 'location'
+      - 'country'
+      - 'ip_address'
+      - 'title='
+  filter_approved_vendor:
+    cs-host|contains:
+      - 'approved-fraud-vendor.example'
+  condition: selection_method and selection_destination and selection_sensitive_fields and not filter_approved_vendor
+falsepositives:
+  - Legitimate approved fraud-prevention, risk, or security telemetry integrations.
+  - Authorized Claude/Anthropic outbound requests that include anonymized or aggregated metadata.
+  - Proxy URL logging that records field names without transmitting actual chat titles or location data.
+  - IT teams should validate the business need, data minimization, consent basis, and approved vendor domain before whitelisting.
+level: medium
+tags:
+  - attack.t1567
+  - attack.t1530
+  - attack.t1213
+  - attack.t1071.001
+  - attack.t1041
