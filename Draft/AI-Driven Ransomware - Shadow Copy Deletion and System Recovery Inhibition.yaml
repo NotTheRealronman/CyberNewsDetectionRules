@@ -1,0 +1,68 @@
+title: AI-Driven Ransomware - Shadow Copy Deletion and System Recovery Inhibition
+id:
+status: draft
+description: Detects command-line behaviors commonly associated with ransomware execution, specifically the deletion of shadow copies, disabling of Windows recovery, destruction of backup catalogs, and tampering with Windows Defender/restore points. Such behaviors were highlighted in ThreatDay reporting on AI-run ransomware operations where automated agents execute destructive pre-encryption steps to prevent system restoration and maximize impact.
+references:
+  - https://thehackernews.com/2027/01/threatsday-fbi-data-breach-record.html
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author:
+date: 2027/01/15
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_vssadmin:
+    Image|endswith: '\vssadmin.exe'
+    CommandLine|contains: 'delete shadows'
+  selection_wmic_shadow:
+    Image|endswith: '\wmic.exe'
+    CommandLine|contains|all:
+      - 'shadowcopy'
+      - 'delete'
+  selection_bcdedit:
+    Image|endswith: '\bcdedit.exe'
+    CommandLine|contains|all:
+      - 'recoveryenabled'
+      - 'no'
+  selection_wbadmin:
+    Image|endswith: '\wbadmin.exe'
+    CommandLine|contains|all:
+      - 'delete'
+      - 'catalog'
+  selection_powershell_shadow:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains|all:
+      - 'Win32_ShadowCopy'
+      - 'Delete'
+  selection_wevtutil:
+    Image|endswith: '\wevtutil.exe'
+    CommandLine|contains|all:
+      - 'cl'
+      - 'Security'
+  selection_windefend_disabled:
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains|all:
+      - 'Set-MpPreference'
+      - 'DisableRealtimeMonitoring'
+  selection_bootrec:
+    Image|endswith: '\bootrec.exe'
+    CommandLine|contains:
+      - 'fixmbr'
+      - 'fixboot'
+  condition: 1 of selection_*
+falsepositives:
+  - Legitimate backup solutions (Veeam, Acronis, Commvault) performing scheduled shadow copy cleanup
+  - System administrators performing authorized recovery or imaging operations
+  - Patch management and imaging tools invoking VSS or wbadmin
+  - Windows Update / OEM maintenance scripts running bcdedit for recovery reconfiguration
+advice: Correlate with parent process lineage (e.g., unexpected Office, scripting host, or remote session parents); exclude known backup agents via Image/CommandLine allow-list; whitelist signed maintenance executables.
+level: high
+tags:
+  - attack.impact
+  - attack.t1490
+  - attack.t1486
+  - attack.t1562.001
+  - attack.t1070.004
+  - attack.defense_evasion
