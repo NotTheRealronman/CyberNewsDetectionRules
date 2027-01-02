@@ -1,0 +1,91 @@
+title: Suspicious ZeroTier Controller Administrative Activity Linked to Suspected Zero-Day Breach
+id: ""
+status: draft
+description: Detects suspicious ZeroTier Central controller/API audit activity consistent with exploitation of a suspected ZeroTier zero-day and post-exploitation network manipulation, including network deletion or recreation, member authorization changes, API token creation, and anomalous administrative API access.
+references:
+  - https://thehackernews.com/2026/12/zerotier-discloses-breach-linked-to.html
+  - https://status.zerotier.com/posts/details/PEAUZTB
+  - https://news.google.com/publications/CAAqLQgKIidDQklTRndnTWFoTUtFWFJvWldoaFkydGxjbTVsZDNNdVkyOXRLQUFQAQ
+author: ""
+date: 2026/05/07
+logsource:
+  category: application
+  product: zerotier
+  service: audit
+detection:
+  selection_network_actions:
+    event.action|contains:
+      - 'network.delete'
+      - 'network.create'
+      - 'network.recreate'
+      - 'network.update'
+      - 'network.member.authorize'
+      - 'network.member.deauthorize'
+      - 'network.member.delete'
+      - 'member.authorize'
+      - 'member.deauthorize'
+      - 'member.delete'
+      - 'controller.network'
+  selection_network_paths:
+    request.path|contains:
+      - '/api/v1/controller/network'
+      - '/api/v1/network/'
+    http.method|in:
+      - 'POST'
+      - 'PUT'
+      - 'DELETE'
+      - 'PATCH'
+  selection_token_actions:
+    event.action|contains:
+      - 'api_token.create'
+      - 'api_token.delete'
+      - 'token.create'
+      - 'token.delete'
+      - 'apikey.create'
+      - 'apikey.delete'
+  selection_admin_api:
+    event.action|contains:
+      - 'admin.login'
+      - 'user.login'
+      - 'login.success'
+      - 'authentication.success'
+    request.path|contains:
+      - '/api/v1/'
+    http.method|in:
+      - 'POST'
+      - 'PUT'
+      - 'DELETE'
+      - 'PATCH'
+  selection_exploit_paths:
+    request.path|contains:
+      - '../'
+      - '..%2f'
+      - '%2e%2e'
+      - '/api/v1/status'
+      - '/api/v1/controller'
+      - '/api/v1/network'
+  selection_suspicious_ua_api:
+    user_agent|contains:
+      - 'python-requests'
+      - 'curl'
+      - 'wget'
+      - 'Go-http-client'
+      - 'okhttp'
+      - 'Postman'
+      - 'Burp'
+      - 'sqlmap'
+    request.path|contains:
+      - '/api/v1/'
+  condition: selection_network_actions or selection_network_paths or selection_token_actions or selection_admin_api or selection_exploit_paths or selection_suspicious_ua_api
+falsepositives:
+  - Legitimate ZeroTier Central administrators creating, deleting, or updating networks and members.
+  - Automation or scripts using API tokens to manage networks; whitelist known source IPs, user agents, and service accounts.
+  - Expected API token rotation or provisioning by authorized administrators.
+  - Health checks or monitoring from approved infrastructure.
+level: high
+tags:
+  - attack.t1190
+  - attack.t1078
+  - attack.t1098
+  - attack.t1136
+  - attack.t1071
