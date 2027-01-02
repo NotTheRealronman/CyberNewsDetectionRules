@@ -1,0 +1,77 @@
+title: Suspicious SaaS API Key and OAuth Access Token Abuse - Zapier/Datadog/Zoho Breach Pattern
+id: 
+status: draft
+description: Detects potential unauthorized access and data exfiltration leveraging compromised API keys and OAuth access tokens against SaaS analytics and integration platforms. Designed to identify activity consistent with the December 2026 Zapier breach (unauthorized access to internal analytics tool), Datadog partner data compromise, and Zoho customer data theft where attackers used stolen credentials/tokens to query and export customer records.
+references:
+  - https://thehackernews.com/2027/01/zapier-breach-exposes-customer-records.html
+  - https://help.zapier.com/hc/en-us/articles/51564498263181-Security-Bulletin-December-31-2026-Unauthorized-access-to-internal-analytics-tool
+  - https://www.reuters.com/technology/hackers-breached-datadog-system-accessed-partner-data-information-reports-2026-12-31/
+  - https://trust.datadoghq.com/?tcuUid=0d092cfd-1dca-41d5-b3e6-f35e1d4ebb59
+  - https://thehackernews.com/2026/12/zoho-confirms-hackers-stole-customer.html
+author: 
+date: 2027/01/01
+logsource:
+  category: application
+  product: saas
+  service: api_access
+detection:
+  selection_auth_mechanism:
+    event.action|contains:
+      - 'api_key'
+      - 'access_token'
+      - 'oauth_token'
+      - 'personal_access_token'
+      - 'refresh_token'
+      - 'service_account_token'
+  selection_outcome:
+    event.outcome:
+      - 'success'
+  selection_data_activity:
+    event.action|contains:
+      - 'export'
+      - 'download'
+      - 'list_users'
+      - 'list_accounts'
+      - 'list_objects'
+      - 'query'
+      - 'fetch'
+      - 'read_all'
+      - 'bulk'
+  selection_suspicious_ua:
+    user_agent|contains:
+      - 'python-requests'
+      - 'python-urllib'
+      - 'curl/'
+      - 'Go-http-client'
+      - 'okhttp'
+      - 'PostmanRuntime'
+      - 'axios/'
+      - 'node-fetch'
+  selection_external_source:
+    source.ip|exists: true
+    source.as.organization_name|not in:
+      - 'Zapier'
+      - 'Datadog'
+      - 'Zoho'
+  timeframe: 1h
+  condition: selection_auth_mechanism and selection_outcome and selection_data_activity and (selection_suspicious_ua or selection_external_source)
+falsepositives:
+  - Legitimate automation scripts and SaaS integrations using API keys/tokens from expected corporate IP ranges
+  - Known CI/CD pipelines or ETL jobs that regularly export user/object data (allowlist by service account, source IP, and user-agent)
+  - Scheduled batch processes using consistent user-agent and source ASN
+  - Service accounts performing high-volume API operations as part of normal business workflows
+  - Data migration or backup tooling making bulk read calls with OAuth tokens
+  - Whitelist trusted integration IPs, approved automation user-agents, and expected service account IDs; notify IT/SecOps to maintain a maintained allowlist of authorized integrations
+level: high
+tags:
+  - attack.credential_access
+  - attack.t1528
+  - attack.t1552.001
+  - attack.t1078
+  - attack.t1550.001
+  - attack.t1530
+  - attack.t1213
+  - attack.t1567
+  - attack.initial_access
+  - attack.collection
+  - attack.exfiltration
